@@ -65,6 +65,23 @@ function changesHTML(m){
    <div class="cg-m">${c.from} → <b>${c.to}</b>${c.amt?`<span>（${c.amt>0?"+":""}${c.amt}万元）</span>`:""}</div>
    <ul class="cg-w">${c.why.map(w=>`<li>${w.replace(/&/g,"&amp;").replace(/<(?!\/?b>)/g,"&lt;")}</li>`).join("")}</ul></div>`).join("")}</div>`;
 }
+function catSum(m){const o={};(m.h||[]).forEach(x=>{if(x.v>0)o[x.c]=(o[x.c]||0)+x.v;});if(!m.est&&m.cash)o["现金类"]=(o["现金类"]||0)+m.cash;return o;}
+function monthCmp(cur,prev){
+  const A=catSum(prev),B=catSum(cur);
+  const tA=Object.values(A).reduce((a,b)=>a+b,0)||prev.total||1,tB=Object.values(B).reduce((a,b)=>a+b,0)||cur.total||1;
+  const mx=Math.max(...CATS.map(k=>Math.max((A[k]||0)/tA,(B[k]||0)/tB)*100));
+  const dT=(cur.total||tB)-(prev.total||tA);
+  const rows=CATS.filter(k=>(A[k]||0)>0||(B[k]||0)>0).map(k=>{
+    const pa=(A[k]||0)/tA*100,pb=(B[k]||0)/tB*100,d=(B[k]||0)-(A[k]||0);
+    return `<div style="display:grid;grid-template-columns:64px 1fr 128px;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)"><div style="font-size:13.5px"><i class="sw" style="background:${COL[k]}"></i>${k}</div><div><div style="height:8px;border-radius:4px;background:${COL[k]};opacity:.35;width:${(pa/mx*100).toFixed(1)}%;margin-bottom:3px"></div><div style="height:8px;border-radius:4px;background:${COL[k]};width:${(pb/mx*100).toFixed(1)}%"></div></div><div style="font-size:12.5px;text-align:right;color:var(--mute)">${pa.toFixed(1)}% → <b style="color:var(--ink)">${pb.toFixed(1)}%</b><br><span style="color:${d>0?"var(--red)":"var(--ink)"}">${d>0?"+":""}${d.toFixed(0)}万</span></div></div>`;}).join("");
+  const pm={},cm={};(prev.h||[]).forEach(x=>{if(x.v>0)pm[x.n]=x;});(cur.h||[]).forEach(x=>{if(x.v>0)cm[x.n]=x;});
+  const mv=[];
+  Object.keys(cm).forEach(n=>{if(!pm[n])mv.push({n,d:cm[n].v,tag:"新进",c:cm[n].c});});
+  Object.keys(pm).forEach(n=>{if(!cm[n])mv.push({n,d:-pm[n].v,tag:"清仓",c:pm[n].c});else{const d=cm[n].v-pm[n].v;if(Math.abs(d)>=15)mv.push({n,d,tag:"",c:cm[n].c});}});
+  mv.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
+  const mvHTML=mv.slice(0,8).map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span><i class="sw" style="background:${COL[x.c]||"var(--line)"}"></i>${esc(nm(x.n))}${x.tag?` <span class="ps-t ${x.tag==="清仓"?"out":"new"}">${x.tag}</span>`:""}</span><span style="color:var(--mute)">${x.tag==="新进"?"0":Math.round((pm[x.n]||{}).v||0)} → <b style="color:var(--ink)">${x.tag==="清仓"?"0":Math.round(cm[x.n].v)}</b> 万 <span style="color:${x.d>0?"var(--red)":"var(--ink)"}">(${x.d>0?"+":""}${x.d.toFixed(0)})</span></span></div>`).join("");
+  return `<div style="font-size:15px;margin-bottom:6px">总资产 <b>${(prev.total||tA).toFixed(1)}</b> → <b>${(cur.total||tB).toFixed(1)}</b> 万 <span style="color:${dT>0?"var(--red)":"var(--ink)"};font-weight:600">${dT>0?"▲ +":"▼ "}${dT.toFixed(1)} 万</span>${cur.pl!=null?` <span style="color:var(--mute);font-size:12.5px">（本月盈亏 ${cur.pl>=0?"+":""}${cur.pl} 万）</span>`:""}</div><div style="font-size:12px;color:var(--mute);margin-bottom:4px">浅条 = ${+prev.ym.slice(5)}月底 · 深条 = ${+cur.ym.slice(5)}月底${cur.est?"（估算）":""}</div>${rows}${mvHTML?`<div style="font-weight:600;margin:10px 0 2px">个股变动（≥15 万）</div>${mvHTML}`:""}<div class="cap">金额为月底市值（万元）；估算月份是按他公开发言推算的，个股金额为分摊估算。</div>`;
+}
 function mockHTML(k,YM){const MKM=YM?+YM.slice(5):10;
   const cls=v=>v>=0?"mk-up":"mk-dn";
   const A=k.a.map(r=>`<tr class="${cls(r.pl)}"><td>${r.code}</td><td>${r.name}</td><td>${r.s}</td><td>${r.s}</td><td>${fmt(r.cost)}</td><td>${fmt(r.p)}</td><td>${fmt(r.mv)}</td><td>${fmt(r.pl)}</td><td>${r.pct.toFixed(2)}</td><td>${r.mk}</td></tr>`).join("");
@@ -97,7 +114,8 @@ window.renderPS=async function(main,getJSON){
      <section class="box"><h2>近一年仓位变化 <small>大数字=${(()=>{const L=ms[ms.length-1];return (+L.ym.slice(5))+"月"+(L.est?"（预测）":"")})()}占比 · 箭头=比一年前</small></h2><div id="ps-stack"></div>
       <div class="cap">折线是2025年10月→2026年10月每月底的占比，虚线段是10月估算（10月起不再发PS图）。点折线可切换下面的月份。</div></section>
      <section class="box"><h2>游戏仓总资产 <small>万元，每月底</small></h2><div id="ps-total"></div></section>
-     <section class="box"><h2>${m.ym.slice(0,4)}年${+m.ym.slice(5)}月底持仓${m.est?`<span class="ps-t new" style="margin-left:6px;vertical-align:3px">预测</span>`:""} <small>市值，万元 · ${m.est?"对比9月底市值":"对比上月股数"}</small></h2>
+     <section class="box"><h2>📊 月度对比 <small>最新一期 vs 上一期</small></h2><div id="ps-cmp"></div></section>
+     <section class="box"><h2>${m.ym.slice(0,4)}年${+m.ym.slice(5)}月底持仓${m.est?`<span class="ps-t new" style="margin-left:6px;vertical-align:3px">预测</span>`:""} <small>市值，万元 · ${m.est?"对比上月底市值":"对比上月股数"}</small></h2>
       <div class="chips ps-chips">${ms.map(x=>`<button data-ym="${x.ym}" class="${x.ym===sel?"on":""}">${x.est?lab(x.ym)+" 预测":lab(x.ym)}</button>`).join("")}</div>
       <div class="ps-kpi"><div><b>${m.est?"≈":""}${m.total.toFixed(1)}</b><span>总资产（万）</span></div><div><b style="color:${m.pl>=0?"var(--red)":"var(--ink)"}">${m.pl>=0?"+":""}${m.pl}</b><span>本月盈亏（万）</span></div><div><b>${m.h.filter(x=>x.v>0).length}</b><span>只持股</span></div></div>
       ${m.est?`<div class="ps-why">⚠️ <b>为什么是预测？</b>9月以后受监管限制，他不再公开晒真实的持仓截图（PS图）。所以从10月起，这里的月底持仓是<b>根据他当月在微博和雪球的公开发言推测</b>的，数字都是估算，不代表他的真实持仓；下面的“交易软件截图”也是按推测结果仿制的，<b>不是真实截图</b>。</div><div class="ps-note">${esc(m.note)}</div>`+changesHTML(m):""}${holdings(m,prev)}
@@ -105,6 +123,7 @@ window.renderPS=async function(main,getJSON){
       <a class="cap" href="https://xueqiu.com/8790885129/${m.id}" target="_blank" rel="noopener">雪球原帖：${esc(m.title)}</a></section></div>`;
     stack(main.querySelector("#ps-stack"),cols,ym=>{sel=window.__psSel=ym;draw();},sel);
     totalLine(main.querySelector("#ps-total"),ms);
+    const cmpEl=main.querySelector("#ps-cmp");if(cmpEl&&ms.length>1)cmpEl.innerHTML=monthCmp(ms[ms.length-1],ms[ms.length-2]);
     main.querySelectorAll(".mk-wm").forEach(w=>{w.innerHTML=Array.from({length:60},()=>"<span>非真实截图</span>").join("");});
     const fit=()=>main.querySelectorAll(".mk-scroll").forEach(w=>{if(w.classList.contains("big"))return;const m=w.firstElementChild;const k=Math.min(1,w.clientWidth/840);m.style.transform=`scale(${k})`;w.style.height=(m.offsetHeight*k)+"px";});fit();window.addEventListener("resize",fit);main.querySelectorAll(".mk-scroll").forEach(w=>w.onclick=()=>{w.classList.toggle("big");if(!w.classList.contains("big"))fit();});
     main.querySelectorAll(".ps-r[data-note]").forEach(r=>tip(r,`<div class="tt-m">${r.dataset.note}</div>`));
