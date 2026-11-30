@@ -288,7 +288,7 @@ function skeletonHTML(){return `<div class="skl" aria-hidden="true"><div class="
 
 function tabs(){
   const el=document.getElementById("tabs");
-  el.innerHTML=`<button data-v="pos">🎯 实时仓位预测</button><button data-v="day">📰 每日微博</button><button data-v="now">🧭 他现在怎么看</button><button data-v="start">📚 新手必读</button><button data-v="track">📌 价位追踪</button><button data-v="review">📅 周/月回顾</button><button data-v="stock">🔎 按股票看</button>`;
+  el.innerHTML=`<button data-v="pos">🎯 实时仓位预测</button><button data-v="ps">🗂 持仓PS图</button><button data-v="day">📰 每日微博</button><button data-v="now">🧭 他现在怎么看</button><button data-v="start">📚 新手必读</button><button data-v="track">📌 价位追踪</button><button data-v="review">📅 周/月回顾</button><button data-v="stock">🔎 按股票看</button>`;
   el.onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(!v)return; if(v==="day")go(cur&&/^\d/.test(cur)?cur:IDX.days[0].date); else go(v);};
 }
 function mark(v){const k=v==="home"?"home":(/^\d/.test(v)?"day":(["weeks","month"].includes(v)?"review":v));document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.v===k;b.classList.toggle("on",on);if(on){const row=b.parentElement;if(row)row.scrollTo({left:b.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:"smooth"});}});const bn=v==="home"||/^\d/.test(v)?"home":(["pos","track"].includes(v)?v:(["weeks","mind","ps","method","ops","stock","month","now","start","review"].includes(v)?"more":""));document.querySelectorAll("#bottomNav button").forEach(b=>b.classList.toggle("on",b.dataset.bn===bn));}
