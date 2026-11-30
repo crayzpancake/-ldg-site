@@ -12,7 +12,7 @@ function pct(m){const s=Object.values(m.cats).reduce((a,b)=>a+b,0);const o={};CA
 function stack(host,cols,onPick,sel){
   /* 小卡片：每类一张，大数字=最新占比，折线=一年走势 */
   host.innerHTML=`<div class="sm">${CATS.map(k=>`<div class="sm-c" data-k="${k}"></div>`).join("")}</div>`;
-  const real=cols.filter(c=>!c.est),est=cols.find(c=>c.est);
+  const real=cols.filter(c=>!c.est),est=cols.filter(c=>c.est).pop();
   const lastSrc=est||real[real.length-1];const rawP=CATS.map(k=>lastSrc.p[k]);const baseP=rawP.map(v=>Math.floor(v));let remP=100-baseP.reduce((a,b)=>a+b,0);const ordP=CATS.map((k,i)=>[rawP[i]-baseP[i],i]).sort((a,b)=>b[0]-a[0]);const dispP={};CATS.forEach((k,i)=>dispP[k]=baseP[i]);for(let j2=0;j2<remP&&j2<ordP.length;j2++)dispP[CATS[ordP[j2][1]]]++;
   const mxAll=Math.max(...cols.flatMap(c=>CATS.map(k=>c.p[k])));
   CATS.forEach(k=>{
@@ -112,7 +112,7 @@ window.renderPS=async function(main,getJSON){
       <div id="ps-calc-r" style="margin-top:8px"></div>
       <div class="cap">仓位比例来自最新一期月底持仓${ms[ms.length-1].est?"（预测估算）":""}，他本人可能早已调仓；只帮你把比例换算成股数，不构成投资建议。</div></section>
      <section class="box"><h2>近一年仓位变化 <small>大数字=${(()=>{const L=ms[ms.length-1];return (+L.ym.slice(5))+"月"+(L.est?"（预测）":"")})()}占比 · 箭头=比一年前</small></h2><div id="ps-stack"></div>
-      <div class="cap">折线是2025年10月→2026年10月每月底的占比，虚线段是10月估算（10月起不再发PS图）。点折线可切换下面的月份。</div></section>
+      <div class="cap">折线是近一年每月底的占比，虚线段是估算月份（10月起不再发PS图，按他公开发言推算）。点折线可切换下面的月份。</div></section>
      <section class="box"><h2>游戏仓总资产 <small>万元，每月底</small></h2><div id="ps-total"></div></section>
      <section class="box"><h2>📊 月度对比 <small>最新一期 vs 上一期</small></h2><div id="ps-cmp"></div></section>
      <section class="box"><h2>${m.ym.slice(0,4)}年${+m.ym.slice(5)}月底持仓${m.est?`<span class="ps-t new" style="margin-left:6px;vertical-align:3px">预测</span>`:""} <small>市值，万元 · ${m.est?"对比上月底市值":"对比上月股数"}</small></h2>
