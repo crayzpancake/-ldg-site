@@ -64,7 +64,7 @@
       ${p.note ? `<div class="cap" style="margin:4px 0 8px">${esc(p.note)}</div>` : ""}
       <div class="pos-leg">图例：🟢▲加仓　🔴▼减仓　🔄波段（减了又买回）　🆕新建仓　❌清仓</div>
       <table class="pos-t">${rows}</table>
-      ${p.hold && p.hold.length ? `<h3 style="margin:14px 0 4px;font-size:15px">⏸ 本月没说过买卖的（按10月底推测持有）</h3><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">${p.hold.map(n => `<span class="pchip" style="color:var(--mute)">${esc(n)}</span>`).join("")}</div><div class="cap" style="margin-top:6px">${esc(p.holdNote || "")}</div>` : ""}
+      ${p.hold && p.hold.length ? `<h3 style="margin:14px 0 4px;font-size:15px">⏸ 本月没说过买卖的（按11月底校准持有）</h3><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">${p.hold.map(n => `<span class="pchip" style="color:var(--mute)">${esc(n)}</span>`).join("")}</div><div class="cap" style="margin-top:6px">${esc(p.holdNote || "")}</div>` : ""}
       <div class="cap" style="margin-top:10px">起点：${esc(p.base)}。每月1号会出一张完整的月底持仓推测图，作为下个月的新起点。</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="pos-lk" data-v="ops">📝 操作日志（他说过的每笔买卖）</button><button type="button" class="pos-lk" data-v="ps">🗂 历史持仓PS图</button></div></section>`;
     m.querySelectorAll(".pos-lk").forEach(b => b.onclick = () => { window.__go && window.__go(b.dataset.v); scrollTo({ top: 0 }); });
@@ -102,11 +102,11 @@
       + (k.gone || []).map(g => `<tr class="mk-gone"><td class="mm">${MK[g.m] || ""}</td><td>——</td><td>${g.name}</td><td colspan="7" style="text-align:left">${esc(g.w)}</td></tr>`).join("");
     const rowsH = H.map(r => `<tr class="${cls(r)}${r.m ? " mk-chg" : ""}">${mm(r)}<td>${r.name}</td><td>${r.code}</td><td>${r.s}</td><td>${f(r.cost)}</td><td>${f(r.mv)}</td><td>${f(r.pl)}</td><td>${pc(r.pct)}</td></tr>`).join("");
     const CAT = { "神火股份": "电解铝", "云铝股份": "电解铝", "中孚实业": "电解铝", "长江电力": "水电", "陕西能源": "火电", "华能国际电力股份": "火电", "潞安环能": "煤炭", "陕西煤业": "煤炭", "山煤国际": "煤炭", "中煤能源": "煤炭", "紫金矿业": "其他", "宝丰能源": "其他", "新城发展": "其他", "中国海洋石油": "其他" };
-    const OCT = { "电解铝": 33.2, "煤炭": 14.2, "火电": 12.3, "水电": 14.2, "其他": 10.5, "现金(仙晶)": 15.6 };
+    const OCT = { "电解铝": 35.0, "煤炭": 17.2, "火电": 15.2, "水电": 0, "其他": 12.9, "现金(仙晶)": 19.7 };
     const cs = {}; [...A, ...H].forEach(r => { const c = CAT[r.name] || "其他"; cs[c] = (cs[c] || 0) + r.mv; }); cs["现金(仙晶)"] = k.xj * 1e4;
     const catHTML = Object.keys(OCT).map(c => { const v = (cs[c] || 0) / total * 100, d = v - OCT[c]; return `<div><span>${c}</span><b>${v.toFixed(1)}%</b><i class="${d >= 0 ? "u" : "d"}">${d >= 0 ? "▲" : "▼"}${Math.abs(d).toFixed(1)}</i></div>`; }).join("");
     const chg = [...k.a, ...k.hk].filter(r => r.m).map(r => `${MK[r.m]} ${r.name}：${r.w}`);
-    host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>实时预测持仓</b>（${mode === "live" ? "实时行情 " + esc(t) : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : "行情获取失败，暂用10/30收盘价"}）· 黄底=本月有变动 · 点表格放大</div>
+    host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>实时预测持仓</b>（${mode === "live" ? "实时行情 " + esc(t) : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : "行情获取失败，暂用11/30收盘价"}）· 黄底=本月有变动 · 点表格放大</div>
       <div class="mk-scroll"><div class="mk">
        <div class="mk-tab">人民币</div>
        <div class="mk-sum"><div><span>资金余额</span><b>${f(cash, 2)}</b><span>可取金额</span><b>${f(cash, 2)}</b><em>预测更新:${p.asof}</em></div>
@@ -118,8 +118,8 @@
        <table class="mk-t"><tr><th>本月</th><th>证券名称</th><th>证券代码</th><th>可用股份</th><th>参考成本价(港币)</th><th>最新市值(人民币)</th><th>参考盈亏(人民币)</th><th>盈亏比例(%)</th></tr>${rowsH}</table>
        <div class="mk-wm">${Array.from({ length: 60 }, () => "<span>非真实截图</span>").join("")}</div>
       </div></div>
-      ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝比他10/30公布的变化（现金按他公布的仙晶）</div>
-      <div class="cap">本月变动：${chg.map(esc).join("；")}。其余股数沿用10月底推测；港股按1港币≈${k.rate}人民币换算。</div></div>`;
+      ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与他11/30公布占比的差（现金按他公布的仙晶）</div>
+      <div class="cap">本月变动：${chg.map(esc).join("；")}。股数已按他11/30公布的月度占比校准；港股按1港币≈${k.rate}人民币换算。</div></div>`;
     const fit = () => host.querySelectorAll(".mk-scroll").forEach(w => { if (w.classList.contains("big")) return; const mk = w.firstElementChild; const z = Math.min(1, w.clientWidth / 840); mk.style.transform = `scale(${z})`; w.style.height = (mk.offsetHeight * z) + "px"; });
     fit(); addEventListener("resize", fit);
     host.querySelectorAll(".mk-scroll").forEach(w => w.onclick = () => { w.classList.toggle("big"); if (!w.classList.contains("big")) fit(); });
