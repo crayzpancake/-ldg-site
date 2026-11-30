@@ -97,7 +97,7 @@ function mockHTML(k,YM){const MKM=YM?+YM.slice(5):10;
    <div class="mk-tab" style="margin-top:10px">股票持仓</div>
    <table class="mk-t"><tr><th>证券名称</th><th>证券代码</th><th>可用股份</th><th>参考成本价(港币)</th><th>最新市值(人民币)</th><th>参考盈亏(人民币)</th><th>盈亏比例(%)</th></tr>${H}</table>
    <div class="mk-wm"></div>
-  </div></div><div class="cap">市价为 2026-10-30 收盘价；港股按 1港币≈${k.rate}人民币换算；成本价沿用9月底截图，新买入的为估计值。</div></div>`;
+  </div></div><div class="cap">市价为 ${k.asof.slice(0,10)} 收盘价；港股按 1港币≈${k.rate}人民币换算；成本价沿用此前估算，新买入的为估计值。</div></div>`;
 }
 window.renderPS=async function(main,getJSON){
   main.innerHTML=`<div class="empty">加载中…</div>`;
