@@ -95,10 +95,12 @@
       <div class="tk-h"><span>#${c.n || ""}</span>${c.admin ? `<span class="tk-badge">管理员</span>` : ""}<span>${fmt(c.ts)}</span><span class="sp"></span><a data-re="${c.n || ""}">回复</a>${admin ? ` · <a data-del="${esc(c.id)}">删除</a>` : ""}</div>
       <div class="tk-t">${c.re ? `<span class="tk-re" data-go="${c.re}">回复 #${c.re}</span>` : ""}${esc(c.text)}</div></div>`;
   }
+  let pageSize=30;
   function paint(newIds) {
     const atTop = list.scrollTop < 40;
-    list.innerHTML = items.length ? items.slice().reverse().map(c => itemHTML(c, newIds && newIds.has(c.id))).join("")
+    list.innerHTML = items.length ? items.slice(-pageSize).reverse().map(c => itemHTML(c, newIds && newIds.has(c.id))).join("")
       : `<div class="tk-empty">还没有留言，来写第一条吧</div>`;
+    if(items.length>pageSize)list.insertAdjacentHTML("beforeend",'<button class="rd-btn" data-older>加载更早留言</button>');
     $(".tk-n").textContent = items.length;
     if (atTop) list.scrollTop = 0;
   }
@@ -148,10 +150,11 @@
 
   list.onclick = async e => {
     const t = e.target;
+    if(t.hasAttribute("data-older")){pageSize+=30;paint();return}
     if (t.dataset.re) setReply(Number(t.dataset.re));
     if (t.dataset.go) {
       const i = items.findIndex(c => c.n === Number(t.dataset.go));
-      const el = list.children[items.length - 1 - i];
+      if(i<0)return;if(items.length-i>pageSize){pageSize=items.length-i;paint()} const el = list.children[items.length - 1 - i];
       if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.remove("new"); void el.offsetWidth; el.classList.add("new"); }
     }
     if (t.dataset.del) {
@@ -174,7 +177,7 @@
   setInterval(() => {
     if (document.hidden) return;
     tkTick++;
-    if (isDrawer() && !box.classList.contains("open") && tkTick % 3) return; // 手机抽屉没打开：约 60 秒一次，角标够用，省函数调用
+    if (isDrawer() && !box.classList.contains("open") && tkTick % 5) return; // 手机抽屉没打开：约 150 秒一次，角标够用，省函数调用
     pull(false);
-  }, 20000);
+  }, 30000);
 })();

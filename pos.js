@@ -33,39 +33,42 @@
 .pos-warn{background:#3a2f1a;border-color:#5a4520}}`;
   document.head.appendChild(css);
   let P = null;
-  const load = async () => P || (P = await fetch("data/pos.json?v=" + Date.now()).then(r => r.json()).catch(() => null));
+  let pending;
+  const load = () => P || (pending ||= fetch("data/pos.json",{cache:"no-cache"}).then(r=>r.json()).then(j=>P=j).catch(()=>{pending=null;return null}));
+  const latest=p=>[p.asof,...p.items.flatMap(i=>i.ev.map(e=>e.d))].sort().at(-1);
   const chip = it => { const t = TAG[it.st] || TAG.hold; return `<span class="pchip" style="color:${t[2]}">${t[0]} ${esc(it.n)}<i>${esc(it.now || t[1])}</i></span>`; };
 
   window.renderPosBar = async function () {
     const h = document.querySelector("header"); if (!h || h.querySelector(".posbar")) return;
     const p = await load(); if (!p) return;
     const el = document.createElement("div"); el.className = "posbar";
-    el.innerHTML = `<div class="pt">🎯 实时仓位预测 <small>据他发言推测 · 更新到 ${md(p.asof)}</small><span class="go">看详情 ›</span></div>
-      <div class="chips">${p.items.map(chip).join("")}${p.cash ? `<span class="pchip" style="color:#b8860b">💰 仙晶 ${p.cash.v}万<i>${md(p.cash.d)} 他公布</i></span>` : ""}</div>`;
+    el.innerHTML = `<div class="pt">🎯 实时仓位预测 <small>基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small><span class="go">看详情 ›</span></div>
+      <div class="chips">${p.items.map(chip).join("")}${p.cash ? `<span class="pchip" style="color:#b8860b">💰 仙晶约 ${p.mock?.xj ?? p.cash.v}万<i>推算值</i></span>` : ""}</div>`;
     el.onclick = () => { window.__go && window.__go("pos"); document.getElementById("tabs")?.scrollIntoView({ behavior: "smooth" }); };
     const m = h.querySelector(".motto"); m ? m.after(el) : h.prepend(el);
   };
 
   window.renderPos = async function (m) {
     m.innerHTML = `<div class="empty">读取中…</div>`;
-    const p = await load(); if (!p) { m.innerHTML = `<div class="empty">读取失败，请刷新</div>`; return; }
+    const p = await load(); if (location.hash!=="#pos")return; if (!p) { m.innerHTML = `<div class="empty">读取失败，请刷新</div>`; return; }
     const rows = p.items.map(it => {
       const t = TAG[it.st] || TAG.hold;
-      return `<tr><td class="nm">${esc(it.n)}<small>${esc(it.cat || "")}</small></td>
-        <td class="st" style="color:${t[2]}">${t[0]} ${t[1]}<div style="font-weight:400;font-size:12px;color:var(--mute)">把握度：${esc(it.sure || "—")}</div></td>
-        <td><div style="font-size:12.5px;color:var(--mute)">月初：${esc(it.base || "—")} → 现在：<b style="color:var(--ink,#222)">${esc(it.now || "")}</b></div>
-        ${it.ev.map(e => { const k = TAG[e.a] || TAG.note; return `<div class="pos-ev"><span class="d">${md(e.d)}</span><span style="color:${k[2]}">${k[0]}</span> “${esc(e.x)}” <a href="${wl(e.b)}" target="_blank" rel="noopener">原文</a></div>`; }).join("")}</td></tr>`;
+      return `<tr><td class="nm"><a href="#stock=${encodeURIComponent(it.n)}">${esc(it.n)}</a><small>${esc(it.cat || "")}</small></td>
+        <td class="st" style="color:${t[2]}">${t[0]} ${t[1]}<div style="font-weight:400;font-size:12px;color:var(--mute)">整理者把握度：${esc(it.sure || "—")}</div><small>${it.ev.at(-1)?.b==="Rv7gxrELs"?"本人披露股数":"整理推断"}</small></td>
+        <td><div style="font-size:12.5px;color:var(--mute)">此前：${esc(it.base || "—")} → 最近记录：<b style="color:var(--ink,#222)">${esc(it.now || "")}</b></div>
+        <details><summary>查看 ${it.ev.length} 条依据 · 最近 ${it.ev.length?md(it.ev.at(-1).d):"暂无"}</summary>${it.ev.slice().reverse().map(e => { const k = TAG[e.a] || TAG.note; return `<div class="pos-ev"><span class="d">${md(e.d)}</span><span style="color:${k[2]}">${k[0]}</span> “${esc(e.x)}” <a href="${wl(e.b)}" target="_blank" rel="noopener">原文</a></div>`; }).join("")}</details></td></tr>`;
     }).join("");
-    m.innerHTML = `<section class="box"><h2>🎯 实时仓位预测 <small>更新到 ${md(p.asof)} · 每晚随微博一起更新</small></h2>
+    m.innerHTML = `<section class="box"><h2>🎯 实时仓位预测 <small>月末基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small></h2>
       <div class="pos-warn">⚠️ 9月以后他不再晒真实持仓截图，这里是<b>根据他公开说过的话推测</b>的，不是真实持仓；他没明说的买卖不会出现在这里。仅供了解，<b>不构成投资建议</b>，请勿据此照抄。${p.self ? `<br>他本人对网友推算持仓的评价：“${esc(p.self.x.replace(/^（[^）]*）/, ""))}”（${md(p.self.d)} <a href="${wl(p.self.b)}" target="_blank" rel="noopener">原文</a>）——所以这里只当参考。` : ""}</div>
+      ${p.cash && p.mock ? window.cashTrail(p) : ""}
       ${p.mock ? `<div id="pos-mock"><div class="empty">正在拉实时行情…</div></div>` : ""}
-      <h3 style="margin:14px 0 4px;font-size:15px">📌 本月每一笔变动（他的原话）</h3>
-      ${p.cash ? `<div class="pos-cash"><div>💰 游戏仓仙晶（现金）<br><b>${p.cash.v}万</b> <a href="${wl(p.cash.b)}" target="_blank" rel="noopener">原文</a><br><small style="color:var(--mute)">${md(p.cash.d)} 他本人公布 · ${esc(p.cash.prevNote || "")}</small></div></div>` : ""}
-      ${p.note ? `<div class="cap" style="margin:4px 0 8px">${esc(p.note)}</div>` : ""}
+      <h3 style="margin:14px 0 4px;font-size:15px">📌 历史变动与依据（含整理说明）</h3>
+      ${p.cash ? `<div class="pos-cash"><div>💰 游戏仓仙晶（现金）<br><b>${p.cash.v}万</b> <a href="${wl(p.cash.b)}" target="_blank" rel="noopener">原文</a><br><small style="color:var(--mute)">${md(p.cash.d)} 按披露比例折算 · ${esc(p.cash.prevNote || "")}</small></div></div>` : ""}
+      ${p.note && p.cash?.d!=="2026-11-30" ? `<div class="cap" style="margin:4px 0 8px">${esc(p.note)}</div>` : ""}
       <div class="pos-leg">图例：🟢▲加仓　🔴▼减仓　🔄波段（减了又买回）　🆕新建仓　❌清仓</div>
       <table class="pos-t">${rows}</table>
-      ${p.hold && p.hold.length ? `<h3 style="margin:14px 0 4px;font-size:15px">⏸ 本月没说过买卖的（按11月底校准持有）</h3><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">${p.hold.map(n => `<span class="pchip" style="color:var(--mute)">${esc(n)}</span>`).join("")}</div><div class="cap" style="margin-top:6px">${esc(p.holdNote || "")}</div>` : ""}
-      <div class="cap" style="margin-top:10px">起点：${esc(p.base)}。每月1号会出一张完整的月底持仓推测图，作为下个月的新起点。</div>
+      ${p.hold && p.hold.length ? `<h3 style="margin:14px 0 4px;font-size:15px">⏸ 其余推测持仓（未确认最新股数）</h3><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">${p.hold.map(n => `<span class="pchip" style="color:var(--mute)">${esc(n)}</span>`).join("")}</div><div class="cap" style="margin-top:6px">以月末基准估算，未披露的交易无法核实。</div>` : ""}
+      <div class="cap" style="margin-top:10px">起点：${md(p.asof)} 月度校准。每月1号会出一张完整的月底持仓推测图，作为下个月的新起点。</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="pos-lk" data-v="ops">📝 操作日志（他说过的每笔买卖）</button><button type="button" class="pos-lk" data-v="ps">🗂 历史持仓PS图</button></div></section>`;
     m.querySelectorAll(".pos-lk").forEach(b => b.onclick = () => { window.__go && window.__go(b.dataset.v); scrollTo({ top: 0 }); });
     if (p.mock) mock(m.querySelector("#pos-mock"), p);
@@ -79,7 +82,7 @@
     const hasCache = codes.some(c => QC[c] && QC[c].px > 0);
     if (hasCache) drawMock(host, p, QC, "cache");
     let Q = {};
-    try { const j = await fetch("/api/quote?s=" + codes.join(","), { cache: "no-store" }).then(r => r.json()); Q = j.q || {}; if (Object.keys(Q).length) { try { const c = JSON.parse(localStorage.getItem("ldg_qcache") || "{}"); Object.assign(c, Q); localStorage.setItem("ldg_qcache", JSON.stringify(c)); } catch (e) {} } } catch (e) {}
+    try { const j = await window.marketFetch("/api/quote?s=" + codes.join(","), { cache: "no-store" }).then(r => r.json()); Q = j.q || {}; if (Object.keys(Q).length) { try { const c = JSON.parse(localStorage.getItem("ldg_qcache") || "{}"); Object.assign(c, Q); localStorage.setItem("ldg_qcache", JSON.stringify(c)); } catch (e) {} } } catch (e) {}
     if (Object.keys(Q).length) drawMock(host, p, Q, "live"); else if (!hasCache) drawMock(host, p, {}, "fail");
   }
   function drawMock(host, p, Q, mode) {
@@ -109,16 +112,16 @@
     host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>实时预测持仓</b>（${mode === "live" ? "实时行情 " + esc(t) : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : "行情获取失败，暂用11/30收盘价"}）· 黄底=本月有变动 · 点表格放大</div>
       <div class="mk-scroll"><div class="mk">
        <div class="mk-tab">人民币</div>
-       <div class="mk-sum"><div><span>资金余额</span><b>${f(cash, 2)}</b><span>可取金额</span><b>${f(cash, 2)}</b><em>预测更新:${p.asof}</em></div>
-        <div><span>冻结金额</span><b>200.00</b><span>参考股票市值(含港股通)</span><b>${f(smv, 2)}</b></div>
-        <div><span>可用金额</span><b>${f(cash, 2)}</b><span>参考总资产(含港股通)</span><b>${f(total, 2)}</b><i>修改成本价</i></div>
-        <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；仙晶按他${md(p.cash.d)}公布的${k.xj}万（资金余额+银华日利）</div></div>
+       <div class="mk-sum"><div><span>资金余额</span><b>${f(cash, 2)}</b><span>可取金额</span><b>${f(cash, 2)}</b><em>月末基准 ${p.asof}</em></div>
+        <div><span>冻结金额</span><b>未知</b><span>参考股票市值(含港股通)</span><b>${f(smv, 2)}</b></div>
+        <div><span>可用金额</span><b>${f(cash, 2)}</b><span>参考总资产(含港股通)</span><b>${f(total, 2)}</b><i>模拟数据</i></div>
+        <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；仙晶估算约 ${k.xj} 万（资金余额＋银华日利），非本人公布余额</div></div>
        <table class="mk-t"><tr><th>本月</th><th>证券代码</th><th>证券名称</th><th>股票余额</th><th>成本价</th><th>市价</th><th>市值</th><th>浮动盈亏</th><th>盈亏比例(%)</th><th>交易市场</th></tr>${rowsA}</table>
        <div class="mk-tab" style="margin-top:10px">港股通持仓</div>
        <table class="mk-t"><tr><th>本月</th><th>证券名称</th><th>证券代码</th><th>可用股份</th><th>参考成本价(港币)</th><th>最新市值(人民币)</th><th>参考盈亏(人民币)</th><th>盈亏比例(%)</th></tr>${rowsH}</table>
        <div class="mk-wm">${Array.from({ length: 60 }, () => "<span>非真实截图</span>").join("")}</div>
       </div></div>
-      ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与他11/30公布占比的差（现金按他公布的仙晶）</div>
+      ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与他11/30公布占比的差（现金含估算调整）</div>
       <div class="cap">本月变动：${chg.map(esc).join("；")}。股数已按他11/30公布的月度占比校准；港股按1港币≈${k.rate}人民币换算。</div></div>`;
     const fit = () => host.querySelectorAll(".mk-scroll").forEach(w => { if (w.classList.contains("big")) return; const mk = w.firstElementChild; const z = Math.min(1, w.clientWidth / 840); mk.style.transform = `scale(${z})`; w.style.height = (mk.offsetHeight * z) + "px"; });
     fit(); addEventListener("resize", fit);

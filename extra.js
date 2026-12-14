@@ -51,7 +51,7 @@
     if (!h || document.querySelector(".srch")) return;
     const f = document.createElement("form");
     f.className = "srch";
-    f.innerHTML = `<input type="search" placeholder="搜他说过的话：云铝、0.618、黄金防线…" enterkeyhint="search"><button>🔍 搜索</button>`;
+    f.innerHTML = `<input type="search" placeholder="搜代码、外号或关键词，精确搜用 =陕煤…" enterkeyhint="search"><button>🔍 搜索</button>`;
     f.onsubmit = e => { e.preventDefault(); const q = f.querySelector("input").value.trim(); if (q) window.doSearch(q); };
     h.appendChild(f);
     const rc = document.createElement("div"); rc.className = "sr-recent"; rc.id = "sr-recent"; h.appendChild(rc);
@@ -72,11 +72,11 @@
     try { let r = JSON.parse(localStorage.getItem("ldg_recent") || "[]"); r = [q, ...r.filter(x => x !== q)].slice(0, 6); localStorage.setItem("ldg_recent", JSON.stringify(r)); if (window.__srRecent) window.__srRecent(); } catch (e) {}
     m.innerHTML = window.skeletonHTML ? window.skeletonHTML() : '<div class="empty">正在搜索…</div>';
     let all = null;
-    try { if (!window.__sidx) window.__sidx = await getJSON("data/search-index.json"); all = window.__sidx; } catch (e) {}
+    try { all = await window.archiveDays(); } catch (e) {}
     if (!all) all = await Promise.all(IDX.days.map(d => cache[d.date] ? cache[d.date] : getJSON(`data/${d.date}.json`).then(j => (cache[d.date] = j)).catch(() => null)));
     const words = q.split(/\s+/).filter(Boolean).map(w => w.toLowerCase());
-    const wgroups = words.map(variants);
-    const synNotes = []; words.forEach((w, i2) => { const ex = wgroups[i2].filter(v => v !== w); if (ex.length) synNotes.push(w + " → " + ex.join("/")); });
+    const wgroups = words.map(w=>w.startsWith("=")&&w.length>1?[w.slice(1)]:window.stockWords(w)||variants(w));
+    const synNotes = []; words.forEach((w, i2) => { if(w.startsWith("="))return;const ex = wgroups[i2].filter(v => v !== w); if (ex.length) synNotes.push(w + " → " + ex.join("/")); });
     const allVars = [...new Set(wgroups.flat())];
     const re = new RegExp("(" + allVars.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
     const hl = s2 => esc(plain(s2)).replace(re, "<mark>$1</mark>");
