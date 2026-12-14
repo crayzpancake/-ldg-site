@@ -15,9 +15,10 @@ css.textContent=`
 .rd a,.rd-list a{color:var(--red)}.rd-cash{padding:10px 12px;border-left:3px solid var(--red);background:var(--chip);margin:10px 0;font-size:14px}
 .posbar .pchip{white-space:normal;flex-wrap:wrap;max-width:100%;box-sizing:border-box;border-radius:12px}.pchip i{min-width:0;overflow-wrap:anywhere}
 #main h2{flex-wrap:wrap}#tabs{scroll-margin-top:6px}
-@media(max-width:760px){#nl-badge-frame{bottom:calc(78px + env(safe-area-inset-bottom))!important;transform:scale(.72);transform-origin:right bottom}
+@media(max-width:760px){#nl-badge-frame{bottom:calc(0px + env(safe-area-inset-bottom,0px))!important;transform:scale(.72);transform-origin:right bottom}
 .rd{padding:12px}.rd-btn{min-height:36px}.rd-row{gap:5px}.posbar .pchip i{flex:1 0 100%}.posbar .pchip{font-size:14px}
-body:has(#nl-badge-frame) .bottom-nav{padding-bottom:calc(44px + env(safe-area-inset-bottom))}body:has(#nl-badge-frame) .wrap{padding-bottom:155px}}
+body #tkbtn{left:14px;right:auto;bottom:calc(7px + env(safe-area-inset-bottom,0px));font-size:13px;padding:6px 13px;min-height:32px;box-shadow:none}
+#bottomNav{padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}.wrap{padding-bottom:155px}#toTop{bottom:125px}}
 `;
 document.head.append(css);
 const clean=s=>String(s??'').replace(/<[^>]+>/g,'');
@@ -107,7 +108,7 @@ async function ask(q,box){
  const days=await window.archiveDays(),group=window.stockGroups.filter(g=>g.some(w=>q.includes(w))).sort((a,b)=>b[0].length-a[0].length)[0];
  const period=/三个月|3个月|90天/.test(q)?90:/近一周|7天/.test(q)?7:/近一个月|30天/.test(q)?30:Infinity;
  const hints=q.match(/分红|估值|复盘|失误|反省|加仓|减仓|仓位|成本|煤炭|电价|买入|卖出|股息/g)||[];
- const terms=group||hints.length?hints:[q.replace(/鹿公|最近|怎么看|如何|说过|什么|[？?]/g,'').trim()||q];
+ const terms=(group||hints.length)?hints:[q.replace(/鹿公|最近|怎么看|如何|说过|什么|[？?]/g,'').trim()||q];
  const hits=[];
  for(const day of days){
   if(Date.parse(days[0].date)-Date.parse(day.date)>=period*86400000)continue;
@@ -120,6 +121,11 @@ async function ask(q,box){
  box.replaceChildren(make('p',(group?.[0]||'原文检索')+' · '+hits.length+' 条相关记录'+(hits.length?' · '+hits.at(-1)[0]+' 至 '+hits[0][0]:'，请换个关键词')));
  if(!hits.length)return;
  const ai=make('p','');box.append(ai);
+ if(hits.length>1){
+  const span=make('details','');span.append(make('summary','对照首次与最近记录'));
+  for(const [d,p] of [hits.at(-1),hits[0]])span.append(entry(d,p));
+  box.append(span);
+ }
  let n=0;const more=button('继续查看',render);
  function render(){more.remove();for(const [d,p] of hits.slice(n,n+12))box.append(entry(d,p));n+=12;if(n<hits.length)box.append(more)}
  render();
@@ -146,6 +152,13 @@ window.startReader=async IDX=>{
  const posts=day.posts,keys=posts.filter(keyPost),ids=posts.map(p=>id(first.date,p));
  const seen=read('seen',[]),unread=()=>posts.filter((p,i)=>!seen.includes(ids[i]));
  const label=()=>h.querySelector('small').textContent=first.date+' · '+posts.length+' 条 · 未读 '+unread().length;
+ const prev=read('visit',null);
+ if(prev&&prev.date<=first.date){
+   const count=IDX.days.filter(d=>d.date>prev.date).reduce((sum,d)=>sum+(d.count||0),0);
+   const extra=prev.date===first.date?ids.filter(k=>!prev.ids.includes(k)).length:Math.max(0,(IDX.days.find(d=>d.date===prev.date)?.count||0)-prev.ids.length);
+   if(count+extra>0)h.querySelector('.rd-head').after(make('small','自上次访问新增 '+(count+extra)+' 条（不含更早日期补录）'));
+ }
+ save('visit',{date:first.date,ids});
  label();
  function show(arr){
   list.replaceChildren(button('收起',()=>list.replaceChildren()));
@@ -154,7 +167,7 @@ window.startReader=async IDX=>{
  }
  const key=button('重点 '+keys.length,()=>show(keys));key.classList.add('hot');
  actions.append(key,button('全部',()=>show(posts)),button('未读',()=>show(unread())),button('标为已读',()=>{
-   if(save('seen',ids)){seen.splice(0,seen.length,...ids);label()}
+   if(save('seen',ids)){seen.splice(0,seen.length,...ids);label();window.refreshDigest?.()}
  }),button('我的收藏',()=>{
    list.replaceChildren(button('收起',()=>list.replaceChildren()),make('small',' 仅存本机浏览器'));
    for(const x of Object.values(notes).reverse())list.append(entry(x.d,x.p));
@@ -164,7 +177,7 @@ window.startReader=async IDX=>{
   const row=$('#rdWatch');row.replaceChildren();
   if(!watch.length)row.append(button('＋ 自选股票',()=>{window.__go('stock');$('#tabs').scrollIntoView()}));
   for(const name of watch){
-   const a=make('a',name+' · 新收录 '+posts.filter(p=>matches(p,name)).length);a.href='#stock='+encodeURIComponent(name);a.onclick=()=>$('#tabs').scrollIntoView();row.append(a)
+   const a=make('a',name+' · 未读 '+unread().filter(p=>matches(p,name)).length);a.href='#stock='+encodeURIComponent(name);a.onclick=()=>$('#tabs').scrollIntoView();row.append(a)
   }
  };window.refreshDigest();
  if(initialPos&&location.hash==='#pos'&&scrollY<$('#tabs').offsetTop)$('#tabs').scrollIntoView();
