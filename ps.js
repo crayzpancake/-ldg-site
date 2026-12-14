@@ -119,7 +119,7 @@ window.renderPS=async function(main,getJSON){
       <div class="chips ps-chips">${ms.map(x=>`<button data-ym="${x.ym}" class="${x.ym===sel?"on":""}">${x.est?lab(x.ym)+" 预测":lab(x.ym)}</button>`).join("")}</div>
       <div class="ps-kpi"><div><b>${m.est?"≈":""}${m.total.toFixed(1)}</b><span>总资产（万）</span></div><div><b style="color:${m.pl>=0?"var(--red)":"var(--ink)"}">${m.pl>=0?"+":""}${m.pl}</b><span>本月盈亏（万）</span></div><div><b>${m.h.filter(x=>x.v>0).length}</b><span>只持股</span></div></div>
       ${m.est?`<div class="ps-why">⚠️ <b>为什么是预测？</b>9月以后受监管限制，他不再公开晒真实的持仓截图（PS图）。所以从10月起，这里的月底持仓是<b>根据他当月在微博和雪球的公开发言推测</b>的，数字都是估算，不代表他的真实持仓；下面的“交易软件截图”也是按推测结果仿制的，<b>不是真实截图</b>。</div><div class="ps-note">${esc(m.note)}</div>`+changesHTML(m):""}${holdings(m,prev)}
-      ${m.est?(m.mock?mockHTML(m.mock,m.ym):""):`<div class="ps-imgs">${m.imgs.map(s=>`<img src="${s}" alt="${m.ym} 持仓截图" loading="lazy">`).join("")}</div>`}
+      ${m.est?(m.mock?mockHTML(m.mock,m.ym):""):`<div class="ps-imgs">${m.imgs.map(s=>`<img decoding="async" loading="lazy" src="${s}" alt="${m.ym} 持仓截图" loading="lazy">`).join("")}</div>`}
       <a class="cap" href="https://xueqiu.com/8790885129/${m.id}" target="_blank" rel="noopener">雪球原帖：${esc(m.title)}</a></section></div>`;
     stack(main.querySelector("#ps-stack"),cols,ym=>{sel=window.__psSel=ym;draw();},sel);
     totalLine(main.querySelector("#ps-total"),ms);
