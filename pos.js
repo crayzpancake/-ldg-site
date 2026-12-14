@@ -56,7 +56,7 @@
       return `<tr><td class="nm"><a href="#stock=${encodeURIComponent(it.n)}">${esc(it.n)}</a><small>${esc(it.cat || "")}</small></td>
         <td class="st" style="color:${t[2]}">${t[0]} ${t[1]}<div style="font-weight:400;font-size:12px;color:var(--mute)">整理者把握度：${esc(it.sure || "—")}</div><small>${it.ev.at(-1)?.b==="Rv7gxrELs"?"本人披露股数":"整理推断"}</small></td>
         <td><div style="font-size:12.5px;color:var(--mute)">此前：${esc(it.base || "—")} → 最近记录：<b style="color:var(--ink,#222)">${esc(it.now || "")}</b></div>
-        <details><summary>查看 ${it.ev.length} 条依据 · 最近 ${it.ev.length?md(it.ev.at(-1).d):"暂无"}</summary>${it.ev.slice().reverse().map(e => { const k = TAG[e.a] || TAG.note; return `<div class="pos-ev"><span class="d">${md(e.d)}</span><span style="color:${k[2]}">${k[0]}</span> “${esc(e.x)}” <a href="${wl(e.b)}" target="_blank" rel="noopener">原文</a></div>`; }).join("")}</details></td></tr>`;
+        ${it.ev.slice().reverse().map(e => { const k = TAG[e.a] || TAG.note; return `<div class="pos-ev"><span class="d">${md(e.d)}</span><span style="color:${k[2]}">${k[0]}</span> “${esc(e.x)}” <a href="${wl(e.b)}" target="_blank" rel="noopener">原文</a></div>`; }).join("")}</td></tr>`;
     }).join("");
     m.innerHTML = `<section class="box"><h2>🎯 实时仓位预测 <small>月末基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small></h2>
       <div class="pos-warn">⚠️ 9月以后他不再晒真实持仓截图，这里是<b>根据他公开说过的话推测</b>的，不是真实持仓；他没明说的买卖不会出现在这里。仅供了解，<b>不构成投资建议</b>，请勿据此照抄。${p.self ? `<br>他本人对网友推算持仓的评价：“${esc(p.self.x.replace(/^（[^）]*）/, ""))}”（${md(p.self.d)} <a href="${wl(p.self.b)}" target="_blank" rel="noopener">原文</a>）——所以这里只当参考。` : ""}</div>
