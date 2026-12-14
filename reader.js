@@ -20,6 +20,25 @@ css.textContent=`
 body #tkbtn{left:14px;right:auto;bottom:calc(7px + env(safe-area-inset-bottom,0px));font-size:13px;padding:6px 13px;min-height:32px;box-shadow:none}
 #bottomNav{padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}.wrap{padding-bottom:155px}#toTop{bottom:125px}}
 `;
+css.textContent+=`
+:root{--read-size:15px}
+:root[data-font=large]{--read-size:17px}
+:root[data-font=xlarge]{--read-size:19px}
+header .guide ol,.rd,.rd .rd-list,header .srch input{font-size:var(--read-size);line-height:1.75}
+header .guide .gt{font-size:calc(var(--read-size) + 1px);padding:10px 0 4px}
+header .guide li{margin:4px 0}header .guide ol{padding:0 0 4px 5px}
+.rd{border-radius:12px;padding:12px 15px;margin:10px 0}
+.rd-head strong{font-size:1.05em}.rd-head small{font-size:.83em}
+.rd-line{padding:7px 0;line-height:1.65}.rd-line+.rd-line{border-top:1px solid var(--line)}
+.rd-line b{color:var(--red);font-weight:600}.rd-topic{font-weight:700;margin-right:.6em}
+#rdActions{border-top:1px solid var(--line);margin-top:3px;padding-top:5px;gap:2px 16px}
+#rdActions button,#rdWatch button{padding:3px 0;font:inherit;font-size:.9em;border:0;border-radius:0;background:none;color:var(--mute);min-height:32px}
+#rdActions button:hover,#rdWatch button:hover,#rdActions button[aria-pressed=true]{color:var(--red);text-decoration:underline;text-underline-offset:4px}
+#rdWatch:empty{display:none}.rd .rd-list:empty{display:none}
+.rd>.rd-list{max-height:none;overflow:visible}.rd .rd-list>article{padding:12px 0}
+.srch button{white-space:nowrap}header .srch button{padding:6px 10px;font-size:14px}
+@media(max-width:450px){.rd{padding:10px 12px}#rdActions{gap:2px 13px}header .srch button{padding:6px 8px}}
+`;
 document.head.append(css);
 const clean=s=>String(s??'').replace(/<[^>]+>/g,'');
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -142,16 +161,44 @@ async function ask(q,box){
 }
 window.startReader=async IDX=>{
  const first=IDX.days[0];if(!first)return;
- const h=make('section','','rd');$('.themebar').after(h);
- h.innerHTML='<div class="rd-head"><strong>最新速览</strong><small></small></div><div class="rd-row" id="rdActions"></div><div id="rdWatch" class="rd-row"></div><form class="rd-row"><input aria-label="查阅历史观点" maxlength="100" placeholder="试问：近三个月陕煤仓位有什么变化？"><button class="rd-btn">查观点</button></form><div class="rd-list" aria-live="polite"></div>';
- const list=h.lastChild,form=h.querySelector('form'),actions=$('#rdActions');
- form.onsubmit=async e=>{e.preventDefault();const q=form.querySelector('input').value.trim();if(!q)return;list.textContent='正在查阅…';try{await ask(q,list)}catch{list.textContent='暂时无法读取索引，请重试。'}};
+ const h=make('section','','rd'),search=$('header .srch');
+ if(search)search.before(h);else $('header').append(h);
+ h.innerHTML='<div class="rd-head"><strong>今日速览</strong><small></small></div><div class="rd-stories"></div><div id="rdWatch" class="rd-row"></div><div class="rd-row" id="rdActions"></div><div class="rd-list" aria-live="polite"></div>';
+ const list=h.lastChild,actions=$('#rdActions'),stories=h.querySelector('.rd-stories');
+ const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+ if(first.date!==today)h.querySelector('strong').textContent='最近速览';
+ if(search){
+  const input=search.querySelector('input');
+  input.placeholder='搜股票、外号或观点';
+  input.setAttribute('aria-label','搜索原文或查观点');
+  const results=make('div','','rd-list');results.setAttribute('aria-live','polite');search.after(results);
+  search.addEventListener('submit',()=>results.replaceChildren());
+  search.append(button('查观点',async()=>{
+   const q=input.value.trim();if(!q){input.focus();input.placeholder='例如：陕煤仓位变化';return}
+   const panel=make('section','','rd'),content=make('div','正在查阅…','rd-list');
+   panel.append(button('返回速览',()=>{results.replaceChildren();h.scrollIntoView()}),content);
+   results.replaceChildren(panel);search.scrollIntoView({block:'start'});
+   try{await ask(q,content)}catch{content.textContent='暂时无法读取索引，请重试。'}
+  }));
+ }
  const initialPos=location.hash==='#pos';
  if(initialPos)requestAnimationFrame(()=>{if(location.hash==='#pos')$('#tabs').scrollIntoView()});
  let day;try{day=window.__cache[first.date]||await window.__getJSON('data/'+first.date+'.json')}catch{h.querySelector('small').textContent='日档暂不可用';return}
  const posts=day.posts,keys=posts.filter(keyPost),ids=posts.map(p=>id(first.date,p));
+ const summaries=(day.highlights||[]).filter(x=>typeof x==='string'&&x.trim());
+ const lines=summaries.length?summaries:(keys.length?keys:posts).slice(-3).reverse().map(p=>'［'+(p.c||p.t)+'］'+(p.q?'问：'+p.q+'　答：':'')+p.x);
+ for(const raw of lines){
+  const row=make('div','','rd-line'),parts=raw.match(/^［([^］]+)］([\s\S]*)$/);
+  if(parts)row.append(make('span',parts[1],'rd-topic'));
+  const text=parts?parts[2]:raw;
+  for(const bit of text.split(/(<b>[^<]*<\/b>)/g)){
+   if(bit)row.append(bit.startsWith('<b>')?make('b',clean(bit)):document.createTextNode(clean(bit)));
+  }
+  stories.append(row);
+ }
+ if(!lines.length)stories.textContent='当天暂未收录微博。';
  const seen=read('seen',[]),unread=()=>posts.filter((p,i)=>!seen.includes(ids[i]));
- const label=()=>h.querySelector('small').textContent=first.date+' · '+posts.length+' 条 · 未读 '+unread().length;
+ const label=()=>h.querySelector('small').textContent=first.date.slice(5).replace('-','/')+' · '+posts.length+' 条'+(unread().length?' · '+unread().length+' 条未读':' · 已读完');
  const prev=read('visit',null);
  if(prev&&prev.date<=first.date){
    const count=IDX.days.filter(d=>d.date>prev.date).reduce((sum,d)=>sum+(d.count||0),0);
@@ -160,22 +207,37 @@ window.startReader=async IDX=>{
  }
  save('visit',{date:first.date,ids});
  label();
- function show(arr){
-  list.replaceChildren(button('收起',()=>list.replaceChildren()));
-  for(const p of arr.slice().reverse())list.append(entry(first.date,p));
-  if(!arr.length)list.append(make('p','暂无记录'));
+ function view(name,render){
+  const b=button(name,()=>{
+   for(const el of actions.children)el.removeAttribute('aria-pressed');
+   b.setAttribute('aria-pressed','true');home.hidden=b===home;list.replaceChildren();render();
+   actions.scrollIntoView({block:'nearest'});
+  });
+  actions.append(b);return b;
  }
- const key=button('重点 '+keys.length,()=>show(keys));key.classList.add('hot');
- actions.append(key,button('全部',()=>show(posts)),button('未读',()=>show(unread())),button('标为已读',()=>{
-   if(save('seen',ids)){seen.splice(0,seen.length,...ids);label();window.refreshDigest?.()}
- }),button('我的收藏',()=>{
-   list.replaceChildren(button('收起',()=>list.replaceChildren()),make('small',' 仅存本机浏览器'));
-   for(const x of Object.values(notes).reverse())list.append(entry(x.d,x.p));
-   if(!Object.keys(notes).length)list.append(make('p','展开速览或查观点，即可收藏原文并写笔记。'))
- }));
+ function show(arr){
+  for(const p of arr.slice().reverse())list.append(entry(first.date,p));
+  if(!arr.length)list.append(make('p','当天微博已全部读完。'));
+ }
+ const home=view('返回速览',()=>h.scrollIntoView());home.hidden=true;
+ if(keys.length)view('重点 '+keys.length,()=>show(keys));
+ view('全部原文',()=>show(posts));
+ const unreadBtn=view('未读',()=>show(unread()));unreadBtn.hidden=!unread().length;
+ const mark=button('标为已读',()=>{
+  if(save('seen',ids)){
+   seen.splice(0,seen.length,...ids);label();window.refreshDigest?.();mark.remove();unreadBtn.hidden=true;
+   if(unreadBtn.hasAttribute('aria-pressed'))home.click()
+  }
+ });
+ if(unread().length)actions.append(mark);
+ view('我的收藏',()=>{
+  for(const x of Object.values(notes).reverse())list.append(entry(x.d,x.p));
+  if(!Object.keys(notes).length)list.append(make('p','在原文下方点「收藏与笔记」即可保存到本机。'));
+ });
+ actions.append(button('自选股',()=>{window.__go('stock');$('#tabs').scrollIntoView()}));
  window.refreshDigest=()=>{
   const row=$('#rdWatch');row.replaceChildren();
-  if(!watch.length)row.append(button('＋ 自选股票',()=>{window.__go('stock');$('#tabs').scrollIntoView()}));
+
   for(const name of watch){
    const a=make('a',name+' · 未读 '+unread().filter(p=>matches(p,name)).length);a.href='#stock='+encodeURIComponent(name);a.onclick=()=>$('#tabs').scrollIntoView();row.append(a)
   }

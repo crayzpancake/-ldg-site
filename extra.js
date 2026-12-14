@@ -231,7 +231,7 @@
   document.addEventListener("pointerout", e => { if (e.target.closest && e.target.closest(".gl") && e.pointerType === "mouse") pop.style.display = "none"; });
   document.addEventListener("click", e => { const g = e.target.closest && e.target.closest(".gl"); if (g) { show(g, e.clientX, e.clientY); e.stopPropagation(); } else pop.style.display = "none"; }, true);
   let tm = null;
-  const mo = new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const m = document.getElementById("main"); mo.disconnect(); annotate(m); mo.observe(m, { childList: true, subtree: true }); }, 250); });
+  const mo = new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const m = document.getElementById("main"); if (!m) return; mo.disconnect(); annotate(m); mo.observe(m, { childList: true, subtree: true }); }, 250); });
   function startGloss() { const m = document.getElementById("main"); if (m) mo.observe(m, { childList: true, subtree: true }); }
 
   function setView(html) {
@@ -329,8 +329,7 @@
     const W = (IDX.watch || []).filter(w => w.d >= r0);
     const sec = document.createElement("section");
     sec.className = "box quick";
-    sec.innerHTML = `<h2>⚡ 30秒速览 <small>${md(D0.date)} ${esc(D0.weekday || "")} · ${D0.count} 条</small></h2>
-      <ol>${D.highlights.slice(0, 3).map(x => `<li>${rich(x)}</li>`).join("")}</ol>
+    sec.innerHTML = `<h2>近期关注 <small>${md(D0.date)} ${esc(D0.weekday || "")}</small></h2>
       <div class="qw">${W.length ? `🎯 最近更新的想买/加仓：${W.map(w => `<b>${esc(w.name.replace(/（.*/, ""))}</b>（${esc(w.st)}）`).join("、")}` : "🎯 最近两天想买/加仓清单没有变化"} · <a href="#" onclick="event.preventDefault();window.__goDay('${D0.date}')">看当天全部 ›</a></div>`;
     root.prepend(sec);
   };
