@@ -184,7 +184,6 @@
   // ---------- 👋 新手导读 ----------
   window.renderGuide = function () {
     const h = document.querySelector("header"); if (!h || h.querySelector(".guide")) return;
-    const first = !LS.get("ldg_seen");
     const d = document.createElement("div"); d.className = "guide";
     d.innerHTML = `<div class="gt">👋 第一次来？30 秒看懂</div><ol>
       <li>这里按日期整理 <a href="https://weibo.com/u/3962719063" target="_blank" rel="noopener">@挖地瓜的超级鹿鼎公</a> 公开的<b>投资相关微博</b>，<b style="color:var(--red,#d00)">红字</b>是重点，「问」是网友、「答」是他。</li>
@@ -198,12 +197,6 @@
       document.getElementById("tabs")?.scrollIntoView({ behavior: "smooth" });
     });
     const m = h.querySelector(".motto"); (m || h.firstChild).after ? (m ? m.after(d) : h.prepend(d)) : h.prepend(d);
-    const toggle=d.querySelector(".gt"),ol=d.querySelector("ol");
-    ol.hidden=!first||location.hash==="#pos";
-    toggle.innerHTML='<button class="rd-btn"></button>';
-    const b=toggle.firstChild, sync=()=>{b.textContent=ol.hidden?"新手导读 ＋":"新手导读 －";b.setAttribute("aria-expanded",!ol.hidden)};
-    b.onclick=()=>{ol.hidden=!ol.hidden;sync()};sync();
-    LS.set("ldg_seen", "1");
   };
 
   // ---------- 💬 每日一句 ----------
