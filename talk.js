@@ -90,17 +90,18 @@
   const badge = () => { const b = btn.querySelector("b"); b.textContent = unread; b.style.display = unread ? "inline-block" : "none"; };
 
   function itemHTML(c, isNew) {
+    const parent=c.re && items.find(x=>String(x.n)===String(c.re));
     const admin = !!LS.get("ldg_admin");
     return `<div class="tk-item${isNew ? " new" : ""}${c.admin ? " adm" : ""}">
       <div class="tk-h"><span>#${c.n || ""}</span>${c.admin ? `<span class="tk-badge">管理员</span>` : ""}<span>${fmt(c.ts)}</span><span class="sp"></span><a data-re="${c.n || ""}">回复</a>${admin ? ` · <a data-del="${esc(c.id)}">删除</a>` : ""}</div>
-      <div class="tk-t">${c.re ? `<span class="tk-re" data-go="${c.re}">回复 #${c.re}</span>` : ""}${esc(c.text)}</div></div>`;
+      <div class="tk-t">${c.re ? `<span class="tk-re" data-go="${c.re}">回复 #${c.re} · ${parent?esc(parent.text.slice(0,32))+(parent.text.length>32?"…":""):"查看原留言"}</span><br>` : ""}${esc(c.text)}</div></div>`;
   }
-  let pageSize=30;
+  let pageSize=15;
   function paint(newIds) {
     const atTop = list.scrollTop < 40;
     list.innerHTML = items.length ? items.slice(-pageSize).reverse().map(c => itemHTML(c, newIds && newIds.has(c.id))).join("")
       : `<div class="tk-empty">还没有留言，来写第一条吧</div>`;
-    if(items.length>pageSize)list.insertAdjacentHTML("beforeend",'<button class="rd-btn" data-older>加载更早留言</button>');
+    if(items.length>pageSize)list.insertAdjacentHTML("beforeend",`<button class="rd-btn" data-older>更早留言 · 余 ${items.length-pageSize} 条</button>`);
     $(".tk-n").textContent = items.length;
     if (atTop) list.scrollTop = 0;
   }
@@ -150,7 +151,7 @@
 
   list.onclick = async e => {
     const t = e.target;
-    if(t.hasAttribute("data-older")){pageSize+=30;paint();return}
+    if(t.hasAttribute("data-older")){pageSize+=15;paint();return}
     if (t.dataset.re) setReply(Number(t.dataset.re));
     if (t.dataset.go) {
       const i = items.findIndex(c => c.n === Number(t.dataset.go));
