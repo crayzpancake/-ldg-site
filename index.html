@@ -388,12 +388,10 @@ async function go(v){
     if(T&&T.date&&T.posts&&T.posts.length&&(!IDX.days[0]||T.date>IDX.days[0].date || (T.date===IDX.days[0].date && T.posts.length>IDX.days[0].count))){T.live=true;if(IDX.days[0]?.date===T.date)IDX.days.shift();cache[T.date]=T;IDX.days.unshift({date:T.date,weekday:T.weekday||"",count:T.posts.length,inv:T.posts.length,live:true});}}catch(e){}
   window.__IDX=IDX;window.__cache=cache;window.__getJSON=getJSON;
   tabs();
-  if(window.renderPosBar)window.renderPosBar();
   window.__go=go;
   window.__route=routeFromHash;
   if(window.renderUpdated)window.renderUpdated(IDX);
   if(window.renderGuide)window.renderGuide();
-  if(window.renderQuote)window.renderQuote(IDX);
   window.__goDay=d=>go(d);
   function routeFromHash(){
     const h=location.hash.slice(1);
@@ -414,12 +412,12 @@ async function go(v){
   window.addEventListener("hashchange",routeFromHash);
 })();
 </script>
-<script src="reader.js?v=261214"></script>
+<script src="reader.js?v=261217b"></script>
 <script src="visual.js?v=20261127-1"></script>
 <script src="extra.js?v=261214"></script>
 <script src="levels.js?v=20261127-2"></script>
 <script src="more.js?v=261214"></script>
-<script src="pos.js?v=261214"></script>
+<script src="pos.js?v=261217b"></script>
 <script src="guide.js?v=20261120-2"></script>
 <script>addEventListener("load",()=>{const p=window.__pendingHash;if(p&&location.hash.slice(1)===p){window.__pendingHash=null;if(window.__route)window.__route();}});</script>
 <script>window.__talkP=null;window.openTalk=async function(){try{window.__talkP=window.__talkP||loadScript("talk.js?v=261214");await window.__talkP;if(window.openTalk&&window.openTalk!==arguments.callee)window.openTalk();}catch(e){}};

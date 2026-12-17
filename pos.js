@@ -1,4 +1,4 @@
-// 🎯 实时仓位预测（推测）：顶部一条速览 + 详情页
+// 🎯 实时仓位预测（推测）：仓位图下方摘要与历史依据
 (function () {
   const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const wl = b => `https://weibo.com/3962719063/${b}`;
@@ -9,7 +9,7 @@
   };
   const css = document.createElement("style");
   css.textContent = `
-.posbar{margin:0 0 8px;padding:8px 12px;border-radius:12px;border:2px solid var(--red,#d00);background:var(--card,#fff);cursor:pointer}
+.posbar{margin:12px 0 8px;padding:8px 12px;border-radius:12px;border:2px solid var(--red,#d00);background:var(--card,#fff);cursor:pointer}
 .posbar .pt{font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .posbar .pt small{font-weight:400;color:var(--mute);font-size:12px}
 .posbar .pt .go{margin-left:auto;color:var(--red,#d00);font-size:13px;font-weight:700}
@@ -38,15 +38,19 @@
   const latest=p=>[p.asof,...p.items.flatMap(i=>i.ev.map(e=>e.d))].sort().at(-1);
   const chip = it => { const t = TAG[it.st] || TAG.hold; return `<span class="pchip" style="color:${t[2]}">${t[0]} ${esc(it.n)}<i>${esc(it.now || t[1])}</i></span>`; };
 
-  window.renderPosBar = async function () {
-    const h = document.querySelector("header"); if (!h || h.querySelector(".posbar")) return;
-    const p = await load(); if (!p) return;
+  function insertSummary(m,p) {
+    const history = m.querySelector("#pos-history");
     const el = document.createElement("div"); el.className = "posbar";
     el.innerHTML = `<div class="pt">🎯 实时仓位预测 <small>基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small><span class="go">看详情 ›</span></div>
       <div class="chips">${p.items.map(chip).join("")}${p.cash ? `<span class="pchip" style="color:#b8860b">💰 仙晶约 ${p.mock?.xj ?? p.cash.v}万<i>推算值</i></span>` : ""}</div>`;
-    el.onclick = () => { window.__go && window.__go("pos"); document.getElementById("tabs")?.scrollIntoView({ behavior: "smooth" }); };
-    const m = h.querySelector(".motto"); m ? m.after(el) : h.prepend(el);
-  };
+    el.setAttribute("role","button");
+    el.tabIndex = 0;
+    el.onclick = () => history.scrollIntoView({block:"start"});
+    el.onkeydown = e => {
+      if(e.key==="Enter" || e.key===" "){e.preventDefault();el.click();}
+    };
+    history.before(el);
+  }
 
   window.renderPos = async function (m) {
     m.innerHTML = `<div class="empty">读取中…</div>`;
@@ -62,7 +66,7 @@
       <div class="pos-warn">⚠️ 9月以后他不再晒真实持仓截图，这里是<b>根据他公开说过的话推测</b>的，不是真实持仓；他没明说的买卖不会出现在这里。仅供了解，<b>不构成投资建议</b>，请勿据此照抄。${p.self ? `<br>他本人对网友推算持仓的评价：“${esc(p.self.x.replace(/^（[^）]*）/, ""))}”（${md(p.self.d)} <a href="${wl(p.self.b)}" target="_blank" rel="noopener">原文</a>）——所以这里只当参考。` : ""}</div>
       ${p.cash && p.mock ? window.cashTrail(p) : ""}
       ${p.mock ? `<div id="pos-mock"><div class="empty">正在拉实时行情…</div></div>` : ""}
-      <h3 style="margin:14px 0 4px;font-size:15px">📌 历史变动与依据（含整理说明）</h3>
+      <h3 id="pos-history" style="scroll-margin-top:100px;margin:14px 0 4px;font-size:15px">📌 历史变动与依据（含整理说明）</h3>
       ${p.cash ? `<div class="pos-cash"><div>💰 游戏仓仙晶（现金）<br><b>${p.cash.v}万</b> <a href="${wl(p.cash.b)}" target="_blank" rel="noopener">原文</a><br><small style="color:var(--mute)">${md(p.cash.d)} 按披露比例折算 · ${esc(p.cash.prevNote || "")}</small></div></div>` : ""}
       ${p.note && p.cash?.d!=="2026-11-30" ? `<div class="cap" style="margin:4px 0 8px">${esc(p.note)}</div>` : ""}
       <div class="pos-leg">图例：🟢▲加仓　🔴▼减仓　🔄波段（减了又买回）　🆕新建仓　❌清仓</div>
@@ -71,6 +75,7 @@
       <div class="cap" style="margin-top:10px">起点：${md(p.asof)} 月度校准。每月1号会出一张完整的月底持仓推测图，作为下个月的新起点。</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="pos-lk" data-v="ops">📝 操作日志（他说过的每笔买卖）</button><button type="button" class="pos-lk" data-v="ps">🗂 历史持仓PS图</button></div></section>`;
     m.querySelectorAll(".pos-lk").forEach(b => b.onclick = () => { window.__go && window.__go(b.dataset.v); scrollTo({ top: 0 }); });
+    insertSummary(m,p);
     if (p.mock) mock(m.querySelector("#pos-mock"), p);
   };
 

@@ -78,7 +78,7 @@ function bookmark(d,p){
  const key=id(d,p),box=make('div','','rd-list'),toggle=button('',()=>{
   if(notes[key]){if(notes[key].note&&!confirm('同时移除这条本机笔记？'))return;delete notes[key]}
   else notes[key]={d,p,note:''};
-  save('notes',notes);paint();
+  save('notes',notes);paint();window.refreshDigest?.();
  });
  function paint(){
   box.replaceChildren(toggle);toggle.textContent=notes[key]?'★ 已收藏 · 取消':'☆ 收藏与笔记';
@@ -121,7 +121,6 @@ window.priceReview=(host,rows,dates)=>{
  }
  if(d.children.length===2)d.append(make('p','暂无完整收盘记录'));(host.querySelector(".ps-why")||host).append(d);
 };
-const keyPost=p=>p.buy||/<b>/.test(p.x)||/加仓|买入|建仓|减仓|卖出|止盈|清仓|满仓|仓位|价位|防线|关口/.test(clean(p.x));
 function matches(p,name){return (window.stockWords(name)||[name]).some(w=>full(p).includes(w))}
 async function ask(q,box){
  const days=await window.archiveDays(),group=window.stockGroups.filter(g=>g.some(w=>q.includes(w))).sort((a,b)=>b[0].length-a[0].length)[0];
@@ -159,14 +158,8 @@ async function ask(q,box){
   });ai.append(b);
  }catch{ai.textContent='本机未启用中文模型，以下为关键词匹配原文。'}
 }
-window.startReader=async IDX=>{
- const first=IDX.days[0];if(!first)return;
- const h=make('section','','rd'),search=$('header .srch');
- if(search)search.before(h);else $('header').append(h);
- h.innerHTML='<div class="rd-head"><strong>今日速览</strong><small></small></div><div class="rd-stories"></div><div id="rdWatch" class="rd-row"></div><div class="rd-row" id="rdActions"></div><div class="rd-list" aria-live="polite"></div>';
- const list=h.lastChild,actions=$('#rdActions'),stories=h.querySelector('.rd-stories');
- const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
- if(first.date!==today)h.querySelector('strong').textContent='最近速览';
+window.startReader=()=>{
+ const search=$('header .srch');
  if(search){
   const input=search.querySelector('input');
   input.placeholder='搜股票、外号或观点';
@@ -176,72 +169,27 @@ window.startReader=async IDX=>{
   search.append(button('查观点',async()=>{
    const q=input.value.trim();if(!q){input.focus();input.placeholder='例如：陕煤仓位变化';return}
    const panel=make('section','','rd'),content=make('div','正在查阅…','rd-list');
-   panel.append(button('返回速览',()=>{results.replaceChildren();h.scrollIntoView()}),content);
+   panel.append(button('关闭',()=>{results.replaceChildren();input.focus()}),content);
    results.replaceChildren(panel);search.scrollIntoView({block:'start'});
    try{await ask(q,content)}catch{content.textContent='暂时无法读取索引，请重试。'}
   }));
- }
- const initialPos=location.hash==='#pos';
- if(initialPos)requestAnimationFrame(()=>{if(location.hash==='#pos')$('#tabs').scrollIntoView()});
- let day;try{day=window.__cache[first.date]||await window.__getJSON('data/'+first.date+'.json')}catch{h.querySelector('small').textContent='日档暂不可用';return}
- const posts=day.posts,keys=posts.filter(keyPost),ids=posts.map(p=>id(first.date,p));
- const summaries=(day.highlights||[]).filter(x=>typeof x==='string'&&x.trim());
- const lines=summaries.length?summaries:(keys.length?keys:posts).slice(-3).reverse().map(p=>'［'+(p.c||p.t)+'］'+(p.q?'问：'+p.q+'　答：':'')+p.x);
- for(const raw of lines){
-  const row=make('div','','rd-line'),parts=raw.match(/^［([^］]+)］([\s\S]*)$/);
-  if(parts)row.append(make('span',parts[1],'rd-topic'));
-  const text=parts?parts[2]:raw;
-  for(const bit of text.split(/(<b>[^<]*<\/b>)/g)){
-   if(bit)row.append(bit.startsWith('<b>')?make('b',clean(bit)):document.createTextNode(clean(bit)));
+  const links=$('header .hdr-links');
+  function library(){
+   if(!links||$('#readerLibrary')||(!watch.length&&!Object.keys(notes).length))return;
+   const open=button('收藏与自选',()=>{
+    const panel=make('section','','rd');
+    panel.append(button('关闭',()=>results.replaceChildren()));
+    for(const name of watch){
+     const a=make('a',name);a.href='#stock='+encodeURIComponent(name);
+     a.onclick=()=>results.replaceChildren();panel.append('　',a);
+    }
+    for(const x of Object.values(notes).reverse())panel.append(entry(x.d,x.p));
+    results.replaceChildren(panel);
+   });
+   open.id='readerLibrary';links.append(open);
   }
-  stories.append(row);
+  window.refreshDigest=library;library();
  }
- if(!lines.length)stories.textContent='当天暂未收录微博。';
- const seen=read('seen',[]),unread=()=>posts.filter((p,i)=>!seen.includes(ids[i]));
- const label=()=>h.querySelector('small').textContent=first.date.slice(5).replace('-','/')+' · '+posts.length+' 条'+(unread().length?' · '+unread().length+' 条未读':' · 已读完');
- const prev=read('visit',null);
- if(prev&&prev.date<=first.date){
-   const count=IDX.days.filter(d=>d.date>prev.date).reduce((sum,d)=>sum+(d.count||0),0);
-   const extra=prev.date===first.date?ids.filter(k=>!prev.ids.includes(k)).length:Math.max(0,(IDX.days.find(d=>d.date===prev.date)?.count||0)-prev.ids.length);
-   if(count+extra>0)h.querySelector('.rd-head').after(make('small','自上次访问新增 '+(count+extra)+' 条（不含更早日期补录）'));
- }
- save('visit',{date:first.date,ids});
- label();
- function view(name,render){
-  const b=button(name,()=>{
-   for(const el of actions.children)el.removeAttribute('aria-pressed');
-   b.setAttribute('aria-pressed','true');home.hidden=b===home;list.replaceChildren();render();
-   actions.scrollIntoView({block:'nearest'});
-  });
-  actions.append(b);return b;
- }
- function show(arr){
-  for(const p of arr.slice().reverse())list.append(entry(first.date,p));
-  if(!arr.length)list.append(make('p','当天微博已全部读完。'));
- }
- const home=view('返回速览',()=>h.scrollIntoView());home.hidden=true;
- if(keys.length)view('重点 '+keys.length,()=>show(keys));
- view('全部原文',()=>show(posts));
- const unreadBtn=view('未读',()=>show(unread()));unreadBtn.hidden=!unread().length;
- const mark=button('标为已读',()=>{
-  if(save('seen',ids)){
-   seen.splice(0,seen.length,...ids);label();window.refreshDigest?.();mark.remove();unreadBtn.hidden=true;
-   if(unreadBtn.hasAttribute('aria-pressed'))home.click()
-  }
- });
- if(unread().length)actions.append(mark);
- view('我的收藏',()=>{
-  for(const x of Object.values(notes).reverse())list.append(entry(x.d,x.p));
-  if(!Object.keys(notes).length)list.append(make('p','在原文下方点「收藏与笔记」即可保存到本机。'));
- });
- actions.append(button('自选股',()=>{window.__go('stock');$('#tabs').scrollIntoView()}));
- window.refreshDigest=()=>{
-  const row=$('#rdWatch');row.replaceChildren();
-
-  for(const name of watch){
-   const a=make('a',name+' · 未读 '+unread().filter(p=>matches(p,name)).length);a.href='#stock='+encodeURIComponent(name);a.onclick=()=>$('#tabs').scrollIntoView();row.append(a)
-  }
- };window.refreshDigest();
- if(initialPos&&location.hash==='#pos'&&scrollY<$('#tabs').offsetTop)$('#tabs').scrollIntoView();
+ if(location.hash==='#pos')requestAnimationFrame(()=>{if(location.hash==='#pos')$('#tabs').scrollIntoView()});
 };
 })();
