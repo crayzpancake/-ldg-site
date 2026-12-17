@@ -1,4 +1,4 @@
-// 🎯 实时仓位预测（推测）：顶部一条速览 + 详情页
+// 仓位追踪 · 估算（推测）：顶部一条速览 + 详情页
 (function () {
   const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const wl = b => `https://weibo.com/3962719063/${b}`;
@@ -42,7 +42,7 @@
     const h = document.querySelector("header"); if (!h || h.querySelector(".posbar")) return;
     const p = await load(); if (!p) return;
     const el = document.createElement("div"); el.className = "posbar";
-    el.innerHTML = `<div class="pt">🎯 实时仓位预测 <small>基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small><span class="go">看详情 ›</span></div>
+    el.innerHTML = `<div class="pt">仓位追踪 · 估算 <small>基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small><span class="go">看详情 ›</span></div>
       <div class="chips">${p.items.map(chip).join("")}${p.cash ? `<span class="pchip" style="color:#b8860b">💰 仙晶约 ${p.mock?.xj ?? p.cash.v}万<i>推算值</i></span>` : ""}</div>`;
     el.onclick = () => { window.__go && window.__go("pos"); document.getElementById("tabs")?.scrollIntoView({ behavior: "smooth" }); };
     const m = h.querySelector(".motto"); m ? m.after(el) : h.prepend(el);
@@ -54,12 +54,13 @@
     const rows = p.items.map(it => {
       const t = TAG[it.st] || TAG.hold;
       return `<tr><td class="nm"><a href="#stock=${encodeURIComponent(it.n)}">${esc(it.n)}</a><small>${esc(it.cat || "")}</small></td>
-        <td class="st" style="color:${t[2]}">${t[0]} ${t[1]}<div style="font-weight:400;font-size:12px;color:var(--mute)">整理者把握度：${esc(it.sure || "—")}</div><small>${it.ev.at(-1)?.b==="Rv7gxrELs"?"本人披露股数":"整理推断"}</small></td>
+        <td class="st" style="color:${t[2]}">${t[0]} ${t[1]}<div style="font-weight:400;font-size:12px;color:var(--mute)">整理者把握度：${esc(it.sure || "—")}</div><small>${/未知|不详|未披露/.test(it.now)?"最新数量未知":"整理推断"}</small></td>
         <td><div style="font-size:12.5px;color:var(--mute)">此前：${esc(it.base || "—")} → 最近记录：<b style="color:var(--ink,#222)">${esc(it.now || "")}</b></div>
-        ${it.ev.slice().reverse().map(e => { const k = TAG[e.a] || TAG.note; return `<div class="pos-ev"><span class="d">${md(e.d)}</span><span style="color:${k[2]}">${k[0]}</span> “${esc(e.x)}” <a href="${wl(e.b)}" target="_blank" rel="noopener">原文</a></div>`; }).join("")}</td></tr>`;
+        ${it.ev.slice().reverse().map(e => { const k = TAG[e.a] || TAG.note; return `<div class="pos-ev"><span class="d">${md(e.d)}</span><span style="color:${k[2]}">${k[0]}</span> 依据 · ${esc(e.x)} <a href="${wl(e.b)}" target="_blank" rel="noopener">原文</a></div>`; }).join("")}</td></tr>`;
     }).join("");
-    m.innerHTML = `<section class="box"><h2>🎯 实时仓位预测 <small>月末基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small></h2>
+    m.innerHTML = `<section class="box"><h2>仓位追踪 · 估算 <small>月末基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small></h2>
       <div class="pos-warn">⚠️ 9月以后他不再晒真实持仓截图，这里是<b>根据他公开说过的话推测</b>的，不是真实持仓；他没明说的买卖不会出现在这里。仅供了解，<b>不构成投资建议</b>，请勿据此照抄。${p.self ? `<br>他本人对网友推算持仓的评价：“${esc(p.self.x.replace(/^（[^）]*）/, ""))}”（${md(p.self.d)} <a href="${wl(p.self.b)}" target="_blank" rel="noopener">原文</a>）——所以这里只当参考。` : ""}</div>
+      <div id="trail"></div>
       ${p.cash && p.mock ? window.cashTrail(p) : ""}
       ${p.mock ? `<div id="pos-mock"><div class="empty">正在拉实时行情…</div></div>` : ""}
       <h3 style="margin:14px 0 4px;font-size:15px">📌 历史变动与依据（含整理说明）</h3>
@@ -70,6 +71,7 @@
       ${p.hold && p.hold.length ? `<h3 style="margin:14px 0 4px;font-size:15px">⏸ 其余推测持仓（未确认最新股数）</h3><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">${p.hold.map(n => `<span class="pchip" style="color:var(--mute)">${esc(n)}</span>`).join("")}</div><div class="cap" style="margin-top:6px">以月末基准估算，未披露的交易无法核实。</div>` : ""}
       <div class="cap" style="margin-top:10px">起点：${md(p.asof)} 月度校准。每月1号会出一张完整的月底持仓推测图，作为下个月的新起点。</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="pos-lk" data-v="ops">📝 操作日志（他说过的每笔买卖）</button><button type="button" class="pos-lk" data-v="ps">🗂 历史持仓PS图</button></div></section>`;
+    window.timeline(m.querySelector("#trail"),p);
     m.querySelectorAll(".pos-lk").forEach(b => b.onclick = () => { window.__go && window.__go(b.dataset.v); scrollTo({ top: 0 }); });
     if (p.mock) mock(m.querySelector("#pos-mock"), p);
   };

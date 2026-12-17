@@ -89,6 +89,7 @@ function bookmark(d,p){
  }
  paint();return box;
 }
+window.makeBookmark=bookmark;
 function entry(d,p){
  const a=make('article',''),link=make('a',d+' '+(p.t||'')+' · 原文');
  link.href=source(p);link.target='_blank';link.rel='noopener';a.append(link);
@@ -105,7 +106,7 @@ window.stockTools=(host,name,hits)=>{
  const refresh=()=>star.textContent=watch.includes(name)?'★ 已自选 · 取消':'☆ 加入自选';
  refresh();row.append(star);
  if(hits.length)row.append(make('small','收录范围内首次 '+hits.at(-1)[0].date+' · 最近 '+hits[0][0].date));
- host.prepend(row);
+ host.prepend(row);window.profile(host,name,hits,row);
 };
 window.priceReview=(host,rows,dates)=>{
  if(!rows.length||!dates.length)return;
@@ -181,8 +182,8 @@ window.startReader=async IDX=>{
    try{await ask(q,content)}catch{content.textContent='暂时无法读取索引，请重试。'}
   }));
  }
- const initialPos=location.hash==='#pos';
- if(initialPos)requestAnimationFrame(()=>{if(location.hash==='#pos')$('#tabs').scrollIntoView()});
+
+
  let day;try{day=window.__cache[first.date]||await window.__getJSON('data/'+first.date+'.json')}catch{h.querySelector('small').textContent='日档暂不可用';return}
  const posts=day.posts,keys=posts.filter(keyPost),ids=posts.map(p=>id(first.date,p));
  const summaries=(day.highlights||[]).filter(x=>typeof x==='string'&&x.trim());
@@ -199,14 +200,8 @@ window.startReader=async IDX=>{
  if(!lines.length)stories.textContent='当天暂未收录微博。';
  const seen=read('seen',[]),unread=()=>posts.filter((p,i)=>!seen.includes(ids[i]));
  const label=()=>h.querySelector('small').textContent=first.date.slice(5).replace('-','/')+' · '+posts.length+' 条'+(unread().length?' · '+unread().length+' 条未读':' · 已读完');
- const prev=read('visit',null);
- if(prev&&prev.date<=first.date){
-   const count=IDX.days.filter(d=>d.date>prev.date).reduce((sum,d)=>sum+(d.count||0),0);
-   const extra=prev.date===first.date?ids.filter(k=>!prev.ids.includes(k)).length:Math.max(0,(IDX.days.find(d=>d.date===prev.date)?.count||0)-prev.ids.length);
-   if(count+extra>0)h.querySelector('.rd-head').after(make('small','自上次访问新增 '+(count+extra)+' 条（不含更早日期补录）'));
- }
- save('visit',{date:first.date,ids});
- label();
+ window.editionAlerts(h,watch,matches);
+ label();window.briefPositions(stories);
  function view(name,render){
   const b=button(name,()=>{
    for(const el of actions.children)el.removeAttribute('aria-pressed');
@@ -220,8 +215,8 @@ window.startReader=async IDX=>{
   if(!arr.length)list.append(make('p','当天微博已全部读完。'));
  }
  const home=view('返回速览',()=>h.scrollIntoView());home.hidden=true;
- if(keys.length)view('重点 '+keys.length,()=>show(keys));
- view('全部原文',()=>show(posts));
+
+
  const unreadBtn=view('未读',()=>show(unread()));unreadBtn.hidden=!unread().length;
  const mark=button('标为已读',()=>{
   if(save('seen',ids)){
@@ -242,6 +237,6 @@ window.startReader=async IDX=>{
    const a=make('a',name+' · 未读 '+unread().filter(p=>matches(p,name)).length);a.href='#stock='+encodeURIComponent(name);a.onclick=()=>$('#tabs').scrollIntoView();row.append(a)
   }
  };window.refreshDigest();
- if(initialPos&&location.hash==='#pos'&&scrollY<$('#tabs').offsetTop)$('#tabs').scrollIntoView();
+
 };
 })();

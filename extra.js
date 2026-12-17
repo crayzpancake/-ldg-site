@@ -64,6 +64,7 @@
   const variants = w => { const vs = new Set([w]); if (SYN[w]) vs.add(SYN[w].toLowerCase());
     Object.entries(SYN).forEach(([k, v]) => { if (v.toLowerCase() === w) vs.add(k.toLowerCase()); }); return [...vs]; };
   window.doSearch = async function (q) {
+    cur="search";window.scrollTo(0,0);document.body.dataset.view="search";
     const m = document.getElementById("main");
     document.querySelectorAll("#tabs button").forEach(b => b.classList.remove("on"));
     document.querySelectorAll("#bottomNav button").forEach(b => b.classList.toggle("on", b.dataset.bn === "search"));
@@ -74,6 +75,7 @@
     let all = null;
     try { all = await window.archiveDays(); } catch (e) {}
     if (!all) all = await Promise.all(IDX.days.map(d => cache[d.date] ? cache[d.date] : getJSON(`data/${d.date}.json`).then(j => (cache[d.date] = j)).catch(() => null)));
+    if(location.hash!=="#s="+encodeURIComponent(q))return;
     const words = q.split(/\s+/).filter(Boolean).map(w => w.toLowerCase());
     const wgroups = words.map(w=>w.startsWith("=")&&w.length>1?[w.slice(1)]:window.stockWords(w)||variants(w));
     const synNotes = []; words.forEach((w, i2) => { if(w.startsWith("="))return;const ex = wgroups[i2].filter(v => v !== w); if (ex.length) synNotes.push(w + " → " + ex.join("/")); });
@@ -94,20 +96,21 @@
   function paintSr(cat, when) {
     const S = window.__sr; if (!S) return; const m = document.getElementById("main");
     const cats = ["全部", ...new Set(S.groups.flatMap(([D, hs]) => hs.map(p => p.c || "闲聊")))];
-    const maxD = S.groups.length ? S.groups[0][0].date : "";
-    const cut = when === "全部" ? null : new Date(new Date(maxD + "T12:00:00+08:00").getTime() - (+when) * 864e5).toISOString().slice(0, 10);
+    const maxD = IDX.days[0].date;
+    const cut = when === "全部" ? null : new Date(new Date(maxD + "T12:00:00+08:00").getTime() - (+when-1) * 864e5).toISOString().slice(0, 10);
     let fn = 0;
-    const fg = S.groups.map(([D, hs]) => { if (cut && D.date < cut) return null; const f = hs.filter(p => cat === "全部" || (p.c || "闲聊") === cat); if (!f.length) return null; fn += f.length; return [D, f]; }).filter(Boolean);
+    const fg = S.groups.map(([D, hs]) => { if (cut && D.date < cut) return null; const f = hs.filter(p => (cat === "全部" || (p.c || "闲聊") === cat) && window.matchAction(p,S.action)); if (!f.length) return null; fn += f.length; return [D, f]; }).filter(Boolean);
     m.innerHTML = `<section class="box"><h2>🔍 “${esc(S.q)}” <small>找到 ${fn} 条，${fg.length} 天${fn !== S.n ? `（未筛选共 ${S.n} 条）` : ""}</small></h2>
       ${S.synNotes.length ? `<div class="sr-syn">已按外号扩展：${S.synNotes.map(esc).join("；")}</div>` : ""}
       <div class="sr-f"><label>分类 <select id="sr-cat">${cats.map(c => `<option ${c === cat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
       <label>时间 <select id="sr-when">${[["全部", "全部时间"], ["7", "近7天"], ["30", "近30天"], ["90", "近90天"]].map(([v, l]) => `<option value="${v}" ${v === when ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
-      ${fg.length ? fg.slice(0, 60).map(([D, hs]) => `<div class="sr-day"><a href="#d${D.date.replace(/-/g, "")}" onclick="event.preventDefault();window.__goDay('${D.date}')">${md(D.date)} ${esc(D.weekday || "")}</a> · ${hs.length}条</div>
+      ${fg.length ? fg.map(([D, hs]) => `<div class="sr-day"><a href="#d${D.date.replace(/-/g, "")}" onclick="event.preventDefault();window.__goDay('${D.date}')">${md(D.date)} ${esc(D.weekday || "")}</a> · ${hs.length}条</div>
         ${hs.map(p => `<div class="sr-hit"><div class="sr-m"><span>${esc(p.t)} · ${esc(p.c || "")}${p.s === "xq" ? " · 雪球" : ""}</span><a href="${wlink(p.b, p.s)}" target="_blank" rel="noopener">原文</a></div>
           ${p.q ? `<div style="color:var(--mute)">问：${S.hl(p.q)}</div>` : ""}<div>${S.hl(p.x)}</div>${p.src ? `<div style="color:var(--mute);font-size:13px">${esc(p.src.u)}：${S.hl(String(p.src.x || "").slice(0, 200))}</div>` : ""}</div>`).join("")}`).join("")
         : `<div class="empty">${S.n ? "这个筛选下没有，换个分类或时间试试" : "没找到，换个词试试（可以用空格分开多个词，比如“云铝 分红”；搜外号也可以，比如“正宫”）"}</div>`}
     </section>`;
     const c1 = m.querySelector("#sr-cat"), c2 = m.querySelector("#sr-when");
+    c2.closest(".sr-f").append(window.actionMenu(S.action,v=>{S.action=v;paintSr(cat,when)}));
     if (c1) c1.onchange = e => paintSr(e.target.value, c2.value);
     if (c2) c2.onchange = e => paintSr(c1.value, e.target.value);
   }
