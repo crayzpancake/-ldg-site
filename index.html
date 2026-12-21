@@ -265,33 +265,10 @@ svg .evd{fill:var(--red);stroke:var(--card);stroke-width:2}
 <div><b>波动降本</b><em>持仓基础上利用震荡做波段，摊薄持仓成本</em></div>
 </div><span>—— 鹿公的十六字投资理念</span></div>
 </header>
-<nav class="tabs" id="tabs" aria-label="常用栏目"></nav>
-<div class="reader-tools" id="quickLinks">
-<button data-v="changes">最新变化</button><button data-v="watch">自选动态</button><button data-v="pictures">找原图</button><button data-v="stock">按股票看</button><button data-v="more">更多</button>
-<button id="resumeRead" hidden></button>
-</div>
-<style>
-nav#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:7px 0;margin-bottom:0}
-nav#tabs button{padding:9px 0;font-size:clamp(13px,3.7vw,16px);font-weight:650;border-radius:10px}
-.reader-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px;margin-bottom:6px}
-.reader-tools button{font:inherit;font-size:clamp(12px,3.45vw,14px);padding:6px 2px;color:var(--ink);background:none;border:0;cursor:pointer}
-.reader-tools button:hover,.reader-tools .on,#resumeRead{color:var(--red)}
-#main .rd article{padding:10px 0;border-top:1px solid var(--line)}
-#main .rd article p{margin:5px 0;white-space:pre-wrap}
-#main .rd article a{font-size:14px}
-#main .rd article .rd-list{overflow:visible;max-height:none}
-.post-focus{scroll-margin-top:65px}
-@media(min-width:761px){
-.more-sheet.open{display:grid;position:fixed;inset:0;place-items:center;background:#0006;z-index:100}
-.more-card{width:min(480px,90vw);padding:18px;background:var(--card);border-radius:14px}
-.more-h{display:flex;justify-content:space-between;margin-bottom:10px}
-.more-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.more-card button{background:var(--chip);color:var(--ink);border:0;border-radius:8px;padding:10px;cursor:pointer}
-}
-</style>
+<nav class="tabs" id="tabs"></nav>
 <main id="main"><div class="empty">加载中…</div></main>
 <div class="foot" id="survey">
-  <strong>小调查 · 不收费</strong>　现有内容继续免费。笔记导出和月度回顾已开放。如用于维护网站，你每月最多愿意支持多少？
+  <strong>小调查 · 不收费</strong>　现有内容继续免费。假如新增个人笔记导出、每月阅读回顾，费用用于维护网站，你每月最多愿意支持多少？
   <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">
     <button data-price="0">只用免费版</button><button data-price="3">3 元</button><button data-price="5">5 元</button><button data-price="9">9.9 元</button>
   </div>
@@ -299,7 +276,6 @@ nav#tabs button{padding:9px 0;font-size:clamp(13px,3.7vw,16px);font-weight:650;b
   <div>本站使用随机浏览器编号统计访问、功能点击和投票，点击统计不包含搜索词、留言或笔记。</div>
 </div>
 <style>#survey button{color:inherit;background:transparent;font:inherit;border:1px solid currentColor;border-radius:6px;padding:6px 10px;cursor:pointer}#survey button[aria-pressed=true]{background:#b21e18;color:white}</style>
-<div class="foot">网站收支 · 本站尚未开启赞助与广告。域名和托管费用待核对。</div>
 <div class="foot">感谢鹿公的无私分享 🙏 本站由读者整理，非 @挖地瓜的超级鹿鼎公 本人运营，观点归鹿公所有，欢迎去 <a href="https://weibo.com/u/3962719063" target="_blank" rel="noopener">他的微博</a> 关注支持；如有不妥，留言即调整或下线。不构成投资建议。</div>
 </div>
 <script>
@@ -321,10 +297,10 @@ function skeletonHTML(){return `<div class="skl" aria-hidden="true"><div class="
 
 function tabs(){
   const el=document.getElementById("tabs");
-  el.innerHTML=`<button data-v="pos" aria-label="实时仓位预测">仓位预测</button><button data-v="track">价位追踪</button><button data-v="now" aria-label="他现在怎么看">当前观点</button><button data-v="day">每日微博</button>`;
-  el.onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(!v)return; if(v==="day")go(cur&&/^\d/.test(cur)?cur:IDX.days[0].date); else go(v);el.scrollIntoView({block:"start"});};
+  el.innerHTML=`<button data-v="pos">🎯 实时仓位预测</button><button data-v="ps">🗂 持仓PS图</button><button data-v="day">📰 每日微博</button><button data-v="now">🧭 他现在怎么看</button><button data-v="start">📚 新手必读</button><button data-v="track">📌 价位追踪</button><button data-v="review">📅 周/月回顾</button><button data-v="stock">🔎 按股票看</button>`;
+  el.onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(!v)return; if(v==="day")go(cur&&/^\d/.test(cur)?cur:IDX.days[0].date); else go(v);};
 }
-function mark(v){const k=v==="home"?"home":(/^\d/.test(v)?"day":(["weeks","month"].includes(v)?"review":v));document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.v===k;b.classList.toggle("on",on);if(on){const row=b.parentElement;if(row)row.scrollTo({left:b.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:"smooth"});}});const bn=v==="home"||/^\d/.test(v)?"home":(["pos","track","now"].includes(v)?v:(["weeks","mind","ps","method","ops","stock","month","start","review","charts"].includes(v)?"more":""));document.querySelectorAll("#bottomNav button").forEach(b=>b.classList.toggle("on",b.dataset.bn===bn));}
+function mark(v){const k=v==="home"?"home":(/^\d/.test(v)?"day":(["weeks","month"].includes(v)?"review":v));document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.v===k;b.classList.toggle("on",on);if(on){const row=b.parentElement;if(row)row.scrollTo({left:b.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:"smooth"});}});const bn=v==="home"||/^\d/.test(v)?"home":(["pos","track"].includes(v)?v:(["weeks","mind","ps","method","ops","stock","month","now","start","review"].includes(v)?"more":""));document.querySelectorAll("#bottomNav button").forEach(b=>b.classList.toggle("on",b.dataset.bn===bn));}
 function daybar(v){
   const i=IDX.days.findIndex(d=>d.date===v);
   const opts=IDX.days.map(d=>`<option value="${d.date}"${d.date===v?" selected":""}>${d.date.slice(5).replace("-","月")}日 ${d.weekday||""} · ${d.count}条${d.live?"（今天·实时更新中）":""}</option>`).join("");
@@ -386,12 +362,7 @@ function trackHTML(){
 }
 
 async function go(v){
-  cur=v; mark(v);
-  document.querySelectorAll('#quickLinks [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(['changes','watch','pictures'].includes(v)){
-   history.replaceState(null,'','#'+v);window.hit?.(v);window.readerView(document.getElementById('main'),v);return;
-  }
-  if(window.hit)window.hit(/^\d/.test(v)?"day":v);
+  cur=v; mark(v); if(window.hit)window.hit(/^\d/.test(v)?"day":v);
   const m=document.getElementById("main"); m.classList.remove("key-only");
   if(v==="home"){ try{ if(location.hash!=="#home") history.replaceState(null,"","#home"); }catch(e){} const d=IDX.days[0]; if(!d){m.innerHTML=`<div class="empty">暂无数据</div>`;return;} return go(d.date); }
   if(v==="pos"){try{ if(location.hash!=="#pos") history.replaceState(null,"","#pos"); }catch(e){} if(window.renderPos)window.renderPos(m);return;}
@@ -402,8 +373,8 @@ async function go(v){
   if(v==="review"){const sub=window.__rv||"weeks";m.innerHTML=`<div class="modesw" id="rvsw"><button data-rv="weeks" class="${sub==="weeks"?"on":""}">📅 每周要点</button><button data-rv="month" class="${sub==="month"?"on":""}">🗓 月度总结</button></div><div id="rvbox"></div>`;m.querySelectorAll("#rvsw button").forEach(b=>b.onclick=()=>{window.__rv=b.dataset.rv;go("review");});await loadTrack();if(cur!=="review")return;const bx=m.querySelector("#rvbox");if(sub==="weeks")bx.innerHTML=weeksHTML();else window.renderMonthly(bx,IDX);return;}
   if(v==="ops"){await loadTrack();window.renderOps(m,IDX);return;}
   if(v==="month"){await loadTrack();window.renderMonthly(m,IDX);return;}
-  if(v==="stock"){await loadTrack();if(cur!==v)return;window.renderStock(m,IDX,window.__stockStart);window.__stockStart=null;return;}
-  if(v==="track"){await loadTrack();if(cur!==v)return;if(IDX.charts&&IDX.charts.rebal&&!window.renderRebal)await loadScript("charts.js?v=20261113-5");if(cur!=="track")return;if(cur!==v)return;m.innerHTML=trackHTML();if(window.renderLevels)window.renderLevels(m.querySelector("#lvl"),IDX);if(window.refreshWatch)window.refreshWatch(IDX);if(window.loadWatchSparks)window.loadWatchSparks();if(IDX.charts&&IDX.charts.rebal&&window.renderRebal)window.renderRebal(m.querySelector("#rebal"),IDX.charts.rebal);m.querySelector(".chips").onclick=e=>{const a=e.target.dataset.a;if(a){window.__asset=a;go("track");}};const tn=m.querySelector(".trk-nav");if(tn)tn.onclick=e=>{const id=e.target.dataset&&e.target.dataset.to;const el=id&&document.getElementById(id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});};return;}
+  if(v==="stock"){await loadTrack();window.renderStock(m,IDX,window.__stockStart);window.__stockStart=null;return;}
+  if(v==="track"){await loadTrack();if(IDX.charts&&IDX.charts.rebal&&!window.renderRebal)await loadScript("charts.js?v=20261113-5");if(cur!=="track")return;m.innerHTML=trackHTML();if(window.renderLevels)window.renderLevels(m.querySelector("#lvl"),IDX);if(window.refreshWatch)window.refreshWatch(IDX);if(window.loadWatchSparks)window.loadWatchSparks();if(IDX.charts&&IDX.charts.rebal&&window.renderRebal)window.renderRebal(m.querySelector("#rebal"),IDX.charts.rebal);m.querySelector(".chips").onclick=e=>{const a=e.target.dataset.a;if(a){window.__asset=a;go("track");}};const tn=m.querySelector(".trk-nav");if(tn)tn.onclick=e=>{const id=e.target.dataset&&e.target.dataset.to;const el=id&&document.getElementById(id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});};return;}
   if(v==="weeks"){await loadTrack();m.innerHTML=weeksHTML();return;}
   if(v==="charts"){m.innerHTML=skeletonHTML();await Promise.all([loadScript("charts.js?v=20261113-5"),loadScript("board.js?v=20261117-1"),loadTrack()]);if(cur!=="charts")return;Promise.resolve(window.renderCharts(m,IDX,getJSON,cache)).then(()=>{if(cur==="charts"&&window.renderQuick)window.renderQuick(m,IDX);if(cur==="charts"&&window.renderBoard)window.renderBoard(m,IDX,cache);if(cur==="charts"&&window.renderCopper)window.renderCopper(m,IDX,cache);});return;}
   if(v==="mind"){await loadTrack();m.innerHTML=window.renderMindmap(IDX);return;}
@@ -435,13 +406,13 @@ async function go(v){
     const h=location.hash.slice(1);
     let start="home";
     if((h==="news"&&!window.renderNews)||(h==="gloss"&&!window.renderGloss)||(h==="app"&&!window.renderApp)||(/^s=/.test(h)&&!window.doSearch))window.__pendingHash=h;
-    if(["changes","watch","pictures","home","pos","track","weeks","charts","mind","ps","method","ops","month","stock","now","start","review"].includes(h))start=h;
+    if(["home","pos","track","weeks","charts","mind","ps","method","ops","month","stock","now","start","review"].includes(h))start=h;
     if(/^stock=/.test(h)){window.__stockStart=decodeURIComponent(h.slice(6));start="stock";}
     if(h==="news"&&window.renderNews){window.renderNews();return;}
     if(h==="gloss"&&window.renderGloss){window.renderGloss();return;}
     if(h==="app"&&window.renderApp){window.renderApp();return;}
     else if(/^d\d{8}$/.test(h)){const d=h.slice(1,5)+"-"+h.slice(5,7)+"-"+h.slice(7);if(IDX.days.some(x=>x.date===d))start=d;}
-    else if(/^d\d{8}@/.test(h)){const d=h.slice(1,5)+"-"+h.slice(5,7)+"-"+h.slice(7,9);if(IDX.days.some(x=>x.date===d)){start=d;window.__postFocus=h.slice(10).replace(/[^a-zA-Z0-9_-]/g,"");window.__dayMode="text";}}
+    else if(/^d\d{8}@/.test(h)){const d=h.slice(1,5)+"-"+h.slice(5,7)+"-"+h.slice(7);if(IDX.days.some(x=>x.date===d)){start=d;window.__postFocus=decodeURIComponent(h.slice(10));window.__dayMode="text";}}
     if(/^s=/.test(h)&&window.doSearch){window.doSearch(decodeURIComponent(h.slice(2)));return;}
     go(start);
   }
@@ -450,7 +421,7 @@ async function go(v){
   window.addEventListener("hashchange",routeFromHash);
 })();
 </script>
-<script src="reader.js?v=261221d"></script>
+<script src="reader.js?v=261221c"></script>
 <script src="visual.js?v=20261127-1"></script>
 <script src="extra.js?v=261214"></script>
 <script src="levels.js?v=20261127-2"></script>
@@ -462,22 +433,15 @@ async function go(v){
 // 留言板恢复「一打开就在」：进站约 2.4 秒后自动把留言板装好（桌面右侧面板、手机右下角按钮），不用先点开
 setTimeout(()=>{try{window.__talkP=window.__talkP||loadScript("talk.js?v=261214");}catch(e){}},2400);</script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(()=>{}));</script>
-<nav class="bottom-nav" id="bottomNav" aria-label="主导航"><button data-bn="home" type="button">🏠<span>今日</span></button><button data-bn="pos" type="button">🎯<span>仓位</span></button><button data-bn="track" type="button">📌<span>价位</span></button><button data-bn="now" type="button">🧭<span>观点</span></button><button data-bn="more" type="button">☰<span>更多</span></button></nav>
-<div class="more-sheet" id="moreSheet"><div class="more-card"><div class="more-h"><span>全部栏目</span><button id="moreClose" type="button" aria-label="关闭">✕</button></div><div class="more-grid"><button data-mv="charts" type="button">📊 图表</button><button data-mv="start" type="button">📚 新手必读</button><button data-mv="search" type="button">🔍 搜索</button><button data-mv="review" type="button">📅 周/月回顾</button><button data-mv="stock" type="button">🔎 按股票看</button><button data-mv="ops" type="button">📝 操作日志</button><button data-mv="ps" type="button">🗂 持仓PS图</button><button data-mv="mind" type="button">🧠 观点导图</button><button data-mv="method" type="button">📚 方法论原文</button><button data-mv="gloss" type="button">📖 术语表</button><button data-mv="news" type="button">🆕 更新说明</button><button data-mv="talk" type="button">💬 留言板</button><button data-mv="app" type="button">📲 放到桌面</button></div></div></div>
+<nav class="bottom-nav" id="bottomNav" aria-label="主导航"><button data-bn="home" type="button">🏠<span>今日</span></button><button data-bn="pos" type="button">🎯<span>仓位</span></button><button data-bn="track" type="button">📌<span>价位</span></button><button data-bn="search" type="button">🔍<span>搜索</span></button><button data-bn="more" type="button">☰<span>更多</span></button></nav>
+<div class="more-sheet" id="moreSheet"><div class="more-card"><div class="more-h"><span>全部栏目</span><button id="moreClose" type="button" aria-label="关闭">✕</button></div><div class="more-grid"><button data-mv="now" type="button">🧭 他现在怎么看</button><button data-mv="start" type="button">📚 新手必读</button><button data-mv="day" type="button">📰 每日微博</button><button data-mv="review" type="button">📅 周/月回顾</button><button data-mv="stock" type="button">🔎 按股票看</button><button data-mv="ops" type="button">📝 操作日志</button><button data-mv="ps" type="button">🗂 持仓PS图</button><button data-mv="mind" type="button">🧠 观点导图</button><button data-mv="method" type="button">📚 方法论原文</button><button data-mv="gloss" type="button">📖 术语表</button><button data-mv="news" type="button">🆕 更新说明</button><button data-mv="talk" type="button">💬 留言板</button><button data-mv="app" type="button">📲 放到桌面</button></div></div></div>
 <button id="toTop" type="button" aria-label="回到顶部">↑</button>
 <script>(function(){const b=document.getElementById("toTop");addEventListener("scroll",()=>{b.style.display=scrollY>600?"block":"none";},{passive:true});b.onclick=()=>scrollTo({top:0,behavior:"smooth"});})();</script>
 <script>(function(){const btn=document.getElementById("themeBtn");if(!btn)return;const names={auto:"跟随系统",light:"浅色",dark:"深色"};const cur=()=>{try{return localStorage.getItem("ldg_theme")||"auto";}catch(e){return "auto";}};const apply=v=>{if(v==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;btn.textContent="🌗 主题："+names[v];};apply(cur());btn.onclick=()=>{const order=["auto","light","dark"];const v=order[(order.indexOf(cur())+1)%3];try{localStorage.setItem("ldg_theme",v);}catch(e){}apply(v);};})();</script>
 <script>(function(){const btn=document.getElementById("fontBtn");if(!btn)return;const names={standard:"标准",large:"大字",xlarge:"特大"};const cur=()=>{try{return localStorage.getItem("ldg_font")||"standard";}catch(e){return "standard";}};const apply=v=>{if(v==="standard")delete document.documentElement.dataset.font;else document.documentElement.dataset.font=v;btn.textContent="A 字号："+names[v];};apply(cur());btn.onclick=()=>{const order=["standard","large","xlarge"];const v=order[(order.indexOf(cur())+1)%3];try{localStorage.setItem("ldg_font",v);}catch(e){}apply(v);};})();</script>
 <script>(function(){const nav=document.getElementById("bottomNav"),sheet=document.getElementById("moreSheet");if(!nav)return;const close=()=>sheet.classList.remove("open");document.getElementById("moreClose").onclick=close;sheet.addEventListener("click",e=>{if(e.target===sheet)close();});
-const quick=document.getElementById("quickLinks");
-quick.onclick=e=>{
- const v=e.target.closest("button")?.dataset.v;if(!v)return;
- if(v==="more"){sheet.classList.add("open");document.getElementById("moreClose").focus();return}
- window.__go?.(v);document.getElementById("tabs").scrollIntoView();
-};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet.classList.contains("open")){close();quick.querySelector('[data-v=more]').focus()}});
-nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.bn;if(k==="search"){scrollTo({top:0,behavior:"smooth"});setTimeout(()=>{const i=document.querySelector(".srch input");if(i){i.focus();i.scrollIntoView({block:"center",behavior:"smooth"});}},350);return;}if(k==="more"){sheet.classList.add("open");return;}window.__go&&window.__go(k);document.getElementById("tabs").scrollIntoView();};
-sheet.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{close();const v=b.dataset.mv;if(v==="search"){document.querySelector(".srch input")?.focus();return}document.getElementById("tabs").scrollIntoView();if(v==="day"){window.__go&&window.__go(window.__IDX.days[0].date);}else if(v==="gloss")window.renderGloss&&window.renderGloss();else if(v==="news")window.renderNews&&window.renderNews();else if(v==="app")window.renderApp&&window.renderApp();else if(v==="talk")window.openTalk&&window.openTalk();else window.__go&&window.__go(v);});})();</script>
+nav.onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.bn;if(k==="search"){scrollTo({top:0,behavior:"smooth"});setTimeout(()=>{const i=document.querySelector(".srch input");if(i){i.focus();i.scrollIntoView({block:"center",behavior:"smooth"});}},350);return;}if(k==="more"){sheet.classList.add("open");return;}window.__go&&window.__go(k);};
+sheet.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{close();const v=b.dataset.mv;if(v==="day"){window.__go&&window.__go(window.__IDX.days[0].date);}else if(v==="gloss")window.renderGloss&&window.renderGloss();else if(v==="news")window.renderNews&&window.renderNews();else if(v==="app")window.renderApp&&window.renderApp();else if(v==="talk")window.openTalk&&window.openTalk();else window.__go&&window.__go(v);});})();</script>
 <script>(function(){let sid;try{sid=localStorage.getItem("ldg_sid");if(!sid){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("ldg_sid",sid);}}catch(e){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);}
 const app=matchMedia("(display-mode: standalone)").matches||navigator.standalone?1:0;
 let lastPing=0;const ping=()=>{if(document.visibilityState!=="visible")return;const n=Date.now();if(n-lastPing<60000)return;lastPing=n;fetch("/api/ping",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sid,app}),keepalive:true}).catch(()=>{});};
@@ -485,7 +449,7 @@ const record=event=>fetch("/api/hit",{method:"POST",headers:{"content-type":"app
 let opened=false;
 const openPage=()=>{if(!opened&&document.visibilityState==="visible"){opened=true;record("open");}};
 openPage();document.addEventListener("visibilitychange",openPage);
-const places=[["#quickLinks [data-v]","tabs","v"],["#readerLibrary","library"],["#resumeRead","resume"],["#tabs [data-v]","tabs","v"],["[data-g]","guide","g"],["#bottomNav [data-bn]","mobile","bn"],["#moreSheet [data-mv]","more","mv"],
+const places=[["#tabs [data-v]","tabs","v"],["[data-g]","guide","g"],["#bottomNav [data-bn]","mobile","bn"],["#moreSheet [data-mv]","more","mv"],
 [".post-actions a","source"],[".post-actions button","copy"],["#fontBtn","font"],["#themeBtn","theme"],["#tkbtn","talk"],[".srch button[type=button]","ask"],[".posbar","summary"],["[data-step]","date"],["[data-mode]","","mode"],["[data-rv]","","rv"],["#toTop","top"]];
 document.addEventListener("click",e=>{
   if(!e.isTrusted)return;
