@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>后台 · 在线人数</title>
+<title>后台 · 访客统计</title>
 <style>
 body{margin:0;background:#f3f3f1;font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#222}
-.w{max-width:520px;margin:0 auto;padding:16px}
+.w{max-width:680px;margin:0 auto;padding:16px}
 h1{font-size:18px;margin:4px 0 12px}
 .big{background:#fff;border:1px solid #e5e5e2;border-radius:10px;padding:16px;text-align:center;margin-bottom:12px}
 .big .n{font-size:56px;font-weight:700;color:#c0392b;line-height:1.1}
@@ -16,26 +16,65 @@ td.bar span{display:inline-block;height:10px;background:#9ec5f4;border-radius:0 
 input{font-size:16px;padding:8px;width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:6px;margin:8px 0}
 button{font-size:15px;padding:8px 14px;border:0;border-radius:6px;background:#07c160;color:#fff}
 .err{color:#c0392b;font-size:14px}.cap{color:#999;font-size:12px;margin-top:10px}
+h2{font-size:16px;margin:16px 0 6px}.cap,th,.big .s{color:#655f59}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px}
+.grid .big{padding:10px 3px;margin:0}.grid .n{font-size:24px}
+td,th{padding:6px 8px;font-variant-numeric:tabular-nums}td+td,th+th{text-align:right}
+select{font:inherit;padding:4px}button{background:#a0241a;cursor:pointer}
 </style></head><body><div class="w">
 <h1>📈 后台 · 访客统计 <small id="tm" style="color:#999;font-size:13px;font-weight:400"></small></h1>
 <div id="v"></div>
-<div class="cap">在线 = 最近 7 分钟内页面开着且在前台的人（每 5 分钟报一次）。访客按设备算（同一手机同一浏览器算 1 人），不记录 IP 或任何个人信息。本页每 30 秒自动刷新，网站上不显示人数，也没有链接到这里。</div>
+<div class="cap">北京时间 · 在线按最近 7 分钟的前台心跳估算。访客按浏览器编号去重，换设备或清除数据可能重复计算。页面在前台时每 2 分钟刷新。</div>
 </div>
 <script>
 const V=document.getElementById("v");let K="";try{K=localStorage.getItem("ldg_admin")||"";}catch(e){}
 function login(msg){V.innerHTML=`<div class="login">输入管理密码（就是你在 Netlify 设置的 ADMIN_KEY）<input id="k" type="password" autocomplete="current-password"><button id="go">进入</button> <span class="err">${msg||""}</span></div>`;
   document.getElementById("go").onclick=()=>{K=document.getElementById("k").value.trim();try{localStorage.setItem("ldg_admin",K);}catch(e){}load();};}
 const VN={charts:"📊 图表",day:"📰 每日微博",weeks:"📅 每周要点",mind:"🧠 观点导图",ps:"🗂 持仓PS图",method:"📚 方法论",track:"📌 价位/仓位追踪",ops:"📝 操作日志",stock:"🔎 按股票看",month:"🗓 月度总结",search:"🔍 搜索",news:"🆕 更新说明",gloss:"📖 术语表",app:"📲 放到桌面",talk:"💬 留言板",guide:"👋 新手导读",share:"🔗 分享"};
-function viewsHTML(v){if(!v)return"";const a=Object.entries(v).sort((x,y)=>y[1][1]-x[1][1]);if(!a.length)return`<div class="cap">各栏目点开次数：还没有数据</div>`;const mx=Math.max(1,...a.map(x=>x[1][1]));return`<h2 style="font-size:16px;margin:16px 0 8px">各栏目点开次数</h2><table><tr><th>栏目</th><th>今天</th><th>近7天</th></tr>${a.map(([k,[t,w]])=>`<tr><td>${VN[k]||k}</td><td>${t}</td><td class="bar"><span style="width:${Math.round(w/mx*120)}px"></span>${w}</td></tr>`).join("")}</table>`;}
+Object.assign(VN,{home:"今日",pos:"实时仓位预测",now:"他现在怎么看",start:"新手必读",review:"周/月回顾",more:"更多",source:"微博 · 原文",copy:"微博 · 复制链接",font:"字号",theme:"主题",ask:"查观点",summary:"仓位摘要",date:"切换日期",text:"微博 · 文字版",ig:"微博 · 信息图",top:"回到顶部"});
+const area={tabs:"顶部",mobile:"底栏",guide:"导读",more:"更多菜单"};
+const label=k=>{const [a,b]=k.split("-");return b?area[a]+" · "+VN[b]:Object.hasOwn(VN,a)?VN[a]:"其他";};
+const table=(headers,rows)=>'<table><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join("")+'</tr>').join("")+'</table>';
+let range=7,order="count",busy=false;
+function draw(j){
+  const r=j.reports.find(x=>x.n===range);
+  const cards=[["当前在线",j.online],["今日访客",j.days[0].uv],["累计访客",j.uv],["累计访客人天",j.visits],["近 7 天访客",j.week],["近 30 天访客",j.month],["近 15 分钟",j.online5],["桌面应用在线",j.app]];
+  const rows=r.actions.sort((a,b)=>b[order]-a[order]).map(a=>[label(a.name),a.count,a.users]);
+  const total=rows.reduce((n,x)=>n+x[1],0);
+  const {vote0:z,vote3:a,vote5:b,vote9:c}=r.votes, votes=z+a+b+c;
+  const percent=x=>votes?(100*x/votes).toFixed(1)+"%":"—";
+  const views=Object.entries(j.views).sort((x,y)=>y[1][1]-x[1][1]);
+  V.innerHTML=`<div class="grid">${cards.map(([s,n])=>`<div class="big"><div class="n">${n}</div><div class="s">${s}</div></div>`).join("")}</div>
+  <div class="cap">累计从 ${j.since||"首次记录"} 算起。人天为每日访客相加。打开和点击${j.tracking?"最早可见记录为 "+j.tracking:"暂无记录"}，仅展示近 30 天，之前未采集的日期用 — 表示。</div>
+  <h2>热门位置　<select aria-label="统计周期" id="range"><option value="1">今天</option><option value="7">近 7 天</option><option value="30">近 30 天</option></select> <select aria-label="排序" id="order"><option value="count">按次数</option><option value="users">按访客</option></select></h2>
+  <p>网站打开 <b>${r.pv}</b> 次　已统计的主动操作 <b>${total}</b> 次</p>
+  ${rows.length?table(["入口 · 功能","次数","访客"],rows):"尚未记录到操作"}
+  <h2>月支持意愿 · ${range===1?"今天":"近 "+range+" 天"}</h2>
+  浏览调查 ${r.seen} 人，投票 ${votes} 人
+  ${table(["最高接受金额","票数","占投票比例"],[["只用免费版",z],["3 元",a],["5 元",b],["9.9 元",c]].map(([k,v])=>[k,v,percent(v)]))}
+  <div class="cap">愿支持至少 5 元的有 ${b+c} 人（${percent(b+c)}）。按区间内最后一票统计，意愿不代表实际付款。调查露出一半计为浏览。</div>
+  <h2>栏目浏览 · 包含自动打开</h2>
+  ${table(["栏目","今天","近 7 天"],views.map(([k,x])=>[label(k),...x]))}
+  <h2>每日趋势</h2>
+  ${table(["日期","访客","打开","主动操作"],j.days.map(d=>[d.d.slice(5),d.d>=j.since&&j.since?d.uv:"—",...(j.tracking&&d.d>=j.tracking?[d.pv,d.clicks]:["—","—"])]))}`;
+  for(const [id,value] of [["range",range],["order",order]]){
+    const el=document.getElementById(id);el.value=value;
+    el.onchange=()=>{if(id==="range")range=+el.value;else order=el.value;draw(j);document.getElementById(id).focus({preventScroll:true});};
+  }
+}
 async function load(){
   if(!K)return login();
-  let r,j;try{r=await fetch("/api/online",{headers:{"x-admin-key":K},cache:"no-store"});j=await r.json();}catch(e){V.innerHTML=`<div class="err">读取失败，稍后自动重试</div>`;return;}
-  if(!r.ok){if(r.status===403){try{localStorage.removeItem("ldg_admin");}catch(e){}K="";}return login(j.error);}
-  document.getElementById("tm").textContent="北京时间 "+j.now;
-  const mx=Math.max(1,...j.days.map(d=>d.uv));
-  V.innerHTML=`<div class="big"><div class="n">${j.online}</div><div class="s">现在在线</div></div>
-   <div class="row"><div class="big"><div class="n">${j.online5}</div><div class="s">近 15 分钟来过</div></div><div class="big"><div class="n">${j.app}</div><div class="s">在线中从桌面图标打开的</div></div></div>
-   <table><tr><th>日期</th><th>当天访客</th></tr>${j.days.map((d,i)=>`<tr><td>${d.d.slice(5).replace("-","/")}${i===0?" 今天":""}</td><td class="bar"><span style="width:${Math.round(d.uv/mx*160)}px"></span>${d.uv}</td></tr>`).join("")}</table>`+viewsHTML(j.views);
+  if(busy)return;
+  busy=true;
+  const tm=document.getElementById("tm");
+  try{
+    const r=await fetch("/api/online",{headers:{"x-admin-key":K},cache:"no-store",signal:AbortSignal.timeout(30000)});
+    if(r.status===403){K="";try{localStorage.removeItem("ldg_admin");}catch{}return login("密码不对");}
+    if(!r.ok)throw Error();
+    const j=await r.json();
+    draw(j);tm.textContent="北京时间 "+j.now;
+  }catch{tm.textContent="读取失败，稍后重试";if(document.getElementById("go"))login("请重试");}
+  finally{busy=false;}
 }
-load();setInterval(()=>{if(K)load();},30000);
+load();setInterval(()=>{if(K&&!document.hidden)load();},120000);
 </script></body></html>
