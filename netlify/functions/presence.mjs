@@ -23,7 +23,7 @@ export default async (req) => {
     if ("event" in b) {
       const {sid,event} = b;
       if (typeof sid !== "string" || !/^[a-z0-9]{8,24}$/i.test(sid) ||
-          typeof event !== "string" || !/^(open|poll|vote[0359]|(tabs|guide|mobile|more)-(home|pos|ps|day|now|start|track|review|stock|search|more|ops|mind|method|gloss|news|talk|app)|source|copy|font|theme|talk|search|ask|summary|date|text|ig|weeks|month|top)$/.test(event)) return J({ok:false},400);
+          typeof event !== "string" || !/^(open|poll|vote[0359]|library|resume|(tabs|guide|mobile|more)-(charts|watch|changes|pictures|home|pos|ps|day|now|start|track|review|stock|search|more|ops|mind|method|gloss|news|talk|app)|source|copy|font|theme|talk|search|ask|summary|date|text|ig|weeks|month|top)$/.test(event)) return J({ok:false},400);
       await store.set(`c/${day(now)}/${sid}/${now}-${Math.random().toString(36).slice(2,9)}/${event}`,"1");
       if(Math.random()<0.01){
         const cut=day(now-29*86400e3);
