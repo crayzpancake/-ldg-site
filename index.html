@@ -267,6 +267,15 @@ svg .evd{fill:var(--red);stroke:var(--card);stroke-width:2}
 </header>
 <nav class="tabs" id="tabs"></nav>
 <main id="main"><div class="empty">加载中…</div></main>
+<div class="foot" id="survey">
+  <strong>小调查 · 不收费</strong>　现有内容继续免费。假如新增个人笔记导出、每月阅读回顾，费用用于维护网站，你每月最多愿意支持多少？
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">
+    <button data-price="0">只用免费版</button><button data-price="3">3 元</button><button data-price="5">5 元</button><button data-price="9">9.9 元</button>
+  </div>
+  <span role="status">可改选，每个浏览器只计最后一票。</span>
+  <div>本站使用随机浏览器编号统计访问、功能点击和投票，点击统计不包含搜索词、留言或笔记。</div>
+</div>
+<style>#survey button{color:inherit;background:transparent;font:inherit;border:1px solid currentColor;border-radius:6px;padding:6px 10px;cursor:pointer}#survey button[aria-pressed=true]{background:#b21e18;color:white}</style>
 <div class="foot">感谢鹿公的无私分享 🙏 本站由读者整理，非 @挖地瓜的超级鹿鼎公 本人运营，观点归鹿公所有，欢迎去 <a href="https://weibo.com/u/3962719063" target="_blank" rel="noopener">他的微博</a> 关注支持；如有不妥，留言即调整或下线。不构成投资建议。</div>
 </div>
 <script>
@@ -436,6 +445,40 @@ sheet.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{close();const v=b.
 <script>(function(){let sid;try{sid=localStorage.getItem("ldg_sid");if(!sid){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("ldg_sid",sid);}}catch(e){sid=Math.random().toString(36).slice(2)+Date.now().toString(36);}
 const app=matchMedia("(display-mode: standalone)").matches||navigator.standalone?1:0;
 let lastPing=0;const ping=()=>{if(document.visibilityState!=="visible")return;const n=Date.now();if(n-lastPing<60000)return;lastPing=n;fetch("/api/ping",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sid,app}),keepalive:true}).catch(()=>{});};
+const record=event=>fetch("/api/hit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({sid,event}),keepalive:true}).then(r=>r.ok).catch(()=>false);
+let opened=false;
+const openPage=()=>{if(!opened&&document.visibilityState==="visible"){opened=true;record("open");}};
+openPage();document.addEventListener("visibilitychange",openPage);
+const places=[["#tabs [data-v]","tabs","v"],["[data-g]","guide","g"],["#bottomNav [data-bn]","mobile","bn"],["#moreSheet [data-mv]","more","mv"],
+[".post-actions a","source"],[".post-actions button","copy"],["#fontBtn","font"],["#themeBtn","theme"],["#tkbtn","talk"],[".srch button[type=button]","ask"],[".posbar","summary"],["[data-step]","date"],["[data-mode]","","mode"],["[data-rv]","","rv"],["#toTop","top"]];
+document.addEventListener("click",e=>{
+  if(!e.isTrusted)return;
+  for(const [selector,place,field] of places){
+    const el=e.target.closest(selector);
+    if(el){record(field?[place,el.dataset[field]].filter(Boolean).join("-"):place);break;}
+  }
+},true);
+document.addEventListener("change",e=>{if(e.isTrusted&&e.target.id==="daysel")record("date");},true);
+document.addEventListener("submit",e=>{if(e.isTrusted&&e.target.matches(".srch"))record("search");},true);
+const poll=document.getElementById("survey"), options=poll.querySelectorAll("button");
+let seen=false;
+const view=()=>{if(!seen&&document.visibilityState==="visible"){seen=true;record("poll").then(ok=>{if(!ok)seen=false;});}};
+if("IntersectionObserver" in window){
+  const observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.intersectionRatio>=0.5))view();},{threshold:0.5});
+  observer.observe(poll);
+}
+const mark=value=>options.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.price===value)));
+try{mark(localStorage.getItem("ldg_price1"));}catch{}
+poll.addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-price]");
+  if(!b||!e.isTrusted||b.disabled)return;
+  view();
+  options.forEach(x=>x.disabled=true);
+  const value=b.dataset.price,ok=await record("vote"+value);
+  options.forEach(x=>x.disabled=false);
+  if(ok){mark(value);try{localStorage.setItem("ldg_price1",value);}catch{}}
+  poll.querySelector("[role=status]").textContent=ok?"谢谢，已记录。可以改选，不会扣费。":"提交失败，请稍后重试。";
+});
 ping();setInterval(ping,300000);document.addEventListener("visibilitychange",ping);})();</script>
 </body>
 </html>
