@@ -81,7 +81,132 @@ function make(tag,text,cls=''){const el=document.createElement(tag);el.className
 function button(label,fn){const b=make('button',label,'rd-btn');b.type='button';b.onclick=fn;return b}
 const tags=['未分类','待研究','重点跟踪','复盘','其他'];
 const bjDate=()=>new Date(Date.now()+28800000).toISOString().slice(0,10);
+// 阅读进度只记录最近可见的文字版条目。
+let observer;
+const resume=()=>{
+ const at=read('resume',null),row=$('#resumeRead');
+ if(!row||!at||!window.__IDX.days.some(x=>x.date===at.d))return;
+ row.hidden=false;row.textContent='续读 '+at.d.slice(5)+' '+at.t;
+ row.onclick=()=>jump(at.d,at.b);
+};
+function jump(d,b){
+ window.__dayMode='text';window.__keyOnly=false;window.__postFocus=b;window.__go(d);
+}
+function progress(host,day){
+ observer?.disconnect();
+ if(!window.IntersectionObserver)return;
+ observer=new IntersectionObserver(rows=>{
+  const target=rows.filter(r=>r.isIntersecting&&r.target.isConnected&&r.target.dataset.post).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)[0]?.target;
+  if(!target||document.hidden)return;
+  try{localStorage.setItem('reader.resume',JSON.stringify({d:day.date,b:target.dataset.post,t:target.dataset.time}));resume()}catch{}
+ },{rootMargin:'-15% 0px -38% 0px'});
+ for(const el of host.querySelectorAll('.post[data-post]'))observer.observe(el);
+}
+function backup(panel){
+ const file=make('input','');file.type='file';file.accept='.json';file.hidden=true;
+ const status=make('small','');status.setAttribute('role','status');
+ const row=make('div','','rd-row');
+ row.append(button('备份收藏与自选',()=>{
+  const data={version:1,watch,notes:Object.values(notes).map(x=>({d:x.d,b:x.p.b,t:x.p.t,note:x.note,tag:x.tag,saved:x.saved}))};
+  const a=make('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='鹿友备份-'+bjDate()+'.json';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ }),button('恢复备份',()=>file.click()),file,status);
+ panel.append(row);
+ file.onchange=async()=>{
+  const f=file.files[0];if(!f)return;file.value='';
+  try{
+   if(f.size>5e6)throw Error();
+   const data=JSON.parse(await f.text());
+   if(data?.version!==1||!Array.isArray(data.notes)||!Array.isArray(data.watch))throw Error();
+   status.textContent='正在核对原文…';
+   const byId=new Map();
+   for(const day of await window.archiveDays())for(const p of day.posts)byId.set(id(day.date,p),p);
+   const extra={},names=window.stockGroups.map(g=>g[0]).filter(n=>data.watch.includes(n)&&!watch.includes(n));
+   let skipped=0;
+   for(const x of data.notes){
+    const k=id(x.d,x),p=byId.get(k);
+    if(!p||notes[k]||extra[k]||typeof x.note!=='string'){skipped++;continue}
+    extra[k]={d:x.d,p,note:x.note,tag:tags.includes(x.tag)?x.tag:tags[0],saved:typeof x.saved==='string'&&/^\d{4}-\d\d-\d\d$/.test(x.saved)?x.saved:bjDate()};
+   }
+   const count=Object.keys(extra).length;
+   if(!count&&!names.length){status.textContent='没有可新增的记录，已有或无法匹配的条目已跳过。';return}
+   if(!confirm('新增 '+count+' 条收藏、'+names.length+' 个自选，跳过 '+skipped+' 条。保留本机已有记录，继续吗？')){status.textContent='已取消';return}
+   if(!save('notes',{...notes,...extra}))return;
+   Object.assign(notes,extra);
+   if(save('watch',watch.concat(names)))watch.push(...names);
+   location.reload();
+  }catch{status.textContent='恢复失败，请检查备份格式或网络。'}
+ };
+}
+function feed(container,items){
+ const list=make('div',''),more=button('继续查看',next);let i=0;
+ function next(){
+  more.remove();
+  for(const [d,p] of items.slice(i,i+12)){
+   const item=entry(d,p);
+   item.append(button('定位到当天原文',()=>jump(d,p.b)));
+   list.append(item);
+  }
+  i+=12;if(i<items.length)list.append(more);
+ }
+ if(!items.length)list.append(make('p','暂无匹配记录'));
+ container.append(list);next();
+}
+window.readerView=async(host,v)=>{
+ const box=make('section','','rd'),title=make('strong',({changes:'最新两期变化',pictures:'原文配图线索',watch:'自选股动态'})[v]);
+ box.append(title);host.replaceChildren(box);
+ try{
+  if(v==='changes'){
+   const pair=await Promise.all(window.__IDX.days.slice(0,2).map(x=>window.__cache[x.date]||window.__getJSON('data/'+x.date+'.json')));
+   const counts=day=>{const map=new Map();for(const p of day.posts){const c=p.c||'其他';map.set(c,(map.get(c)||0)+1)}return map};
+   if(pair.length===2){
+    const [a,b]=pair.map(counts),diff=[];
+    for(const k of new Set([...a.keys(),...b.keys()])){
+     const n=(a.get(k)||0)-(b.get(k)||0);
+     if(n)diff.push(k+' '+(n>0?'+':'')+n+' 条');
+    }
+    box.append(make('p',pair[0].date+' 对比 '+pair[1].date+' · 发文数量变化'),make('p',diff.join('　')||'各主题条数相同'));
+   }
+   for(const day of pair){
+    const section=make('article','');
+    section.append(button(day.date+' · '+day.posts.length+' 条 ›',()=>window.__go(day.date)));
+    for(const h of day.highlights?.length?day.highlights:day.posts.slice(-4).map(p=>p.x))section.append(make('p',clean(h)));
+    box.append(section);
+   }
+   return;
+  }
+  if(v==='watch'){
+   box.append(button('管理自选',()=>window.__go('stock')));
+   if(!watch.length){box.append(make('p','先在「按股票看」选择股票，点「加入自选」，这里就会显示相关记录。'));return}
+  }
+  const note=make('p','正在读取存档…');box.append(note);
+  const days=await window.archiveDays();
+  const items=days.flatMap(day=>day.posts.slice().reverse().map(p=>[day.date,p]));
+  const out=make('div',''),tools=make('div','','rd-row');box.append(tools,out);
+  if(v==='pictures'){
+   note.textContent='按整理说明和原文中的配图关键词筛选，可能有遗漏。点「原文」到微博或雪球查看图片。';
+   const input=make('input','');input.type='search';input.placeholder='搜日期、股票或关键词，如 12-14、反省';
+   input.setAttribute('aria-label','筛选配图线索');tools.append(input);
+   const pics=items.filter(([,p])=>/配图|截图|附图|图中|图里|图为|晒图|见图|如图|图片|下图/.test(full(p)));
+   input.oninput=()=>{out.replaceChildren();feed(out,pics.filter(([d,p])=>(d+' '+full(p)).includes(input.value.trim())))};
+   input.oninput();
+  }else{
+   const sel=make('select','','rd-btn');sel.setAttribute('aria-label','自选股筛选');
+   for(const n of ['全部自选',...watch])sel.add(new Option(n,n));
+   tools.append(sel);
+   sel.onchange=()=>{
+    const names=sel.selectedIndex?[sel.value]:watch;
+    const hits=items.filter(([,p])=>names.some(n=>matches(p,n)));
+    note.textContent='按名称和别名匹配，包含提问和转发 · '+hits.length+' 条';
+    out.replaceChildren();feed(out,hits);
+   };sel.onchange();
+  }
+ }catch{box.append(make('p','读取存档失败，请刷新重试。'))}
+};
+
+
 window.readerDay=(host,day)=>{
+ progress(host,day);
  const today=bjDate(),m=today.slice(0,7),months=read('months',{});
  const entries=(months[m]??={})[today]??=[];
  if(!entries.includes(day.date)){
@@ -134,6 +259,18 @@ window.stockTools=(host,name,hits)=>{
  });
  const refresh=()=>star.textContent=watch.includes(name)?'★ 已自选 · 取消':'☆ 加入自选';
  refresh();row.append(star);
+ if(hits.length){
+  const time=make('div','','rd-list'),order=button('历史时间轴',()=>{
+   time.hidden=!time.hidden;
+   if(!time.hidden&&!time.childElementCount){
+    const items=hits.map(([day,p])=>[day.date,p]).sort(([a,p],[b,q])=>(a+p.t).localeCompare(b+q.t));
+    time.append(make('small','按时间从早到晚 · 包含网友提问、转发和整理说明'));
+    feed(time,items);
+   }
+   order.textContent=time.hidden?'历史时间轴':'关闭时间轴';
+  });
+  time.hidden=true;row.append(order);host.prepend(time);
+ }
  if(hits.length)row.append(make('small','收录范围内首次 '+hits.at(-1)[0].date+' · 最近 '+hits[0][0].date));
  host.prepend(row);
 };
@@ -189,6 +326,7 @@ async function ask(q,box){
  }catch{ai.textContent='本机未启用中文模型，以下为关键词匹配原文。'}
 }
 window.startReader=()=>{
+ resume();
  const search=$('header .srch');
  if(search){
   const input=search.querySelector('input');
@@ -255,7 +393,7 @@ window.startReader=()=>{
      const url=URL.createObjectURL(new Blob(['\ufeff我的收藏与笔记 · '+bjDate()+'\n\n'+lines.join('\n\n────────\n\n')],{type:'text/plain;charset=utf-8'}));
      const a=make('a','');a.href=url;a.download='我的笔记-'+bjDate()+'.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
     });
-    tools.append(query,filter);actions.append(compare,download);panel.append(tools,actions,summary,list);
+    tools.append(query,filter);actions.append(compare,download);panel.append(tools,actions);backup(panel);panel.append(summary,list);
     function reset(){
      compare.textContent='对照 '+picks.size+'/2';compare.disabled=picks.size!==2;
      for(const el of list.querySelectorAll('input[type=checkbox]'))el.disabled=picks.size>=2&&!el.checked;

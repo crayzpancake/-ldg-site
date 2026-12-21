@@ -31,7 +31,7 @@ const V=document.getElementById("v");let K="";try{K=localStorage.getItem("ldg_ad
 function login(msg){V.innerHTML=`<div class="login">输入管理密码（就是你在 Netlify 设置的 ADMIN_KEY）<input id="k" type="password" autocomplete="current-password"><button id="go">进入</button> <span class="err">${msg||""}</span></div>`;
   document.getElementById("go").onclick=()=>{K=document.getElementById("k").value.trim();try{localStorage.setItem("ldg_admin",K);}catch(e){}load();};}
 const VN={charts:"📊 图表",day:"📰 每日微博",weeks:"📅 每周要点",mind:"🧠 观点导图",ps:"🗂 持仓PS图",method:"📚 方法论",track:"📌 价位/仓位追踪",ops:"📝 操作日志",stock:"🔎 按股票看",month:"🗓 月度总结",search:"🔍 搜索",news:"🆕 更新说明",gloss:"📖 术语表",app:"📲 放到桌面",talk:"💬 留言板",guide:"👋 新手导读",share:"🔗 分享"};
-Object.assign(VN,{home:"今日",pos:"实时仓位预测",now:"他现在怎么看",start:"新手必读",review:"周/月回顾",more:"更多",source:"微博 · 原文",copy:"微博 · 复制链接",font:"字号",theme:"主题",ask:"查观点",summary:"仓位摘要",date:"切换日期",text:"微博 · 文字版",ig:"微博 · 信息图",top:"回到顶部"});
+Object.assign(VN,{library:"收藏与自选",resume:"继续阅读",changes:"最新变化",watch:"自选动态",pictures:"找原图",home:"今日",pos:"实时仓位预测",now:"他现在怎么看",start:"新手必读",review:"周/月回顾",more:"更多",source:"微博 · 原文",copy:"微博 · 复制链接",font:"字号",theme:"主题",ask:"查观点",summary:"仓位摘要",date:"切换日期",text:"微博 · 文字版",ig:"微博 · 信息图",top:"回到顶部"});
 const area={tabs:"顶部",mobile:"底栏",guide:"导读",more:"更多菜单"};
 const label=k=>{const [a,b]=k.split("-");return b?area[a]+" · "+VN[b]:Object.hasOwn(VN,a)?VN[a]:"其他";};
 const table=(headers,rows)=>'<table><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join("")+'</tr>').join("")+'</table>';
