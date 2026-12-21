@@ -24,6 +24,11 @@ css.textContent+=`
 :root{--read-size:15px}
 :root[data-font=large]{--read-size:17px}
 :root[data-font=xlarge]{--read-size:19px}
+header .hdr-links .upd{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#readerLibrary{border-radius:999px;padding:2px 10px;min-height:0}
+.rd-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
+.rd-pair article{min-width:0}.rd-btn:disabled{opacity:.55;cursor:default}
+.post>[data-reader-mark]>.rd-btn:first-child{color:var(--mute);background:none;border:none;padding:3px 0;min-height:28px}
 header .guide ol,.rd,.rd .rd-list,header .srch input{font-size:var(--read-size);line-height:1.75}
 header .guide .gt{font-size:calc(var(--read-size) + 1px);padding:10px 0 4px}
 header .guide li{margin:4px 0}header .guide ol{padding:0 0 4px 5px}
@@ -74,20 +79,45 @@ const full=p=>clean([p.x,p.q,p.note,p.src?.x].join(' '));
 const source=p=>(p.s==='xq'?'https://xueqiu.com/8790885129/':'https://weibo.com/3962719063/')+encodeURIComponent(p.b);
 function make(tag,text,cls=''){const el=document.createElement(tag);el.className=cls;el.textContent=text;return el}
 function button(label,fn){const b=make('button',label,'rd-btn');b.type='button';b.onclick=fn;return b}
+const tags=['未分类','待研究','重点跟踪','复盘','其他'];
+const bjDate=()=>new Date(Date.now()+28800000).toISOString().slice(0,10);
+window.readerDay=(host,day)=>{
+ const today=bjDate(),m=today.slice(0,7),months=read('months',{});
+ const entries=(months[m]??={})[today]??=[];
+ if(!entries.includes(day.date)){
+  entries.push(day.date);
+  for(const k of Object.keys(months).sort().reverse().slice(12))delete months[k];
+  try{localStorage.setItem('reader.months',JSON.stringify(months))}catch{}
+ }
+ for(const el of host.querySelectorAll('.post[data-post]')){
+  const p=day.posts.find(x=>x.b&&String(x.b)===el.dataset.post&&x.t===el.dataset.time);
+  if(p)el.append(bookmark(day.date,p));
+ }
+};
+function syncMarks(key){
+ for(const el of document.querySelectorAll('[data-reader-mark]'))if(el.dataset.readerMark===key)el.paint();
+}
 function bookmark(d,p){
  const key=id(d,p),box=make('div','','rd-list'),toggle=button('',()=>{
   if(notes[key]){if(notes[key].note&&!confirm('同时移除这条本机笔记？'))return;delete notes[key]}
-  else notes[key]={d,p,note:''};
-  save('notes',notes);paint();window.refreshDigest?.();
+  else notes[key]={d,p,note:'',saved:bjDate()};
+  save('notes',notes);syncMarks(key);box.dispatchEvent(new Event('reader-change',{bubbles:true}));window.refreshDigest?.();
  });
  function paint(){
   box.replaceChildren(toggle);toggle.textContent=notes[key]?'★ 已收藏 · 取消':'☆ 收藏与笔记';
   if(notes[key]){
+   const tag=make('select','','rd-btn');tag.setAttribute('aria-label','收藏分类');
+   for(const v of tags)tag.add(new Option(v,v));
+   tag.value=notes[key].tag||tags[0];
+   tag.onchange=()=>{notes[key].tag=tag.value;save('notes',notes);syncMarks(key);box.dispatchEvent(new Event('reader-change',{bubbles:true}))};
+   box.append(' ',tag);
    const t=make('textarea','');t.placeholder='个人笔记，仅保存在本浏览器';t.rows=2;t.value=notes[key].note;
-   t.oninput=()=>{if(notes[key]){notes[key].note=t.value;save('notes',notes)}};box.append(t);
+   t.oninput=()=>{if(notes[key]){notes[key].note=t.value;save('notes',notes);
+    for(const el of document.querySelectorAll('[data-reader-mark] textarea'))if(el!==t&&el.parentElement.dataset.readerMark===key)el.value=t.value;
+   }};box.append(t);
   }
  }
- paint();return box;
+ box.dataset.readerMark=key;box.paint=paint;paint();return box;
 }
 function entry(d,p){
  const a=make('article',''),link=make('a',d+' '+(p.t||'')+' · 原文');
@@ -175,19 +205,80 @@ window.startReader=()=>{
   }));
   const links=$('header .hdr-links');
   function library(){
-   if(!links||$('#readerLibrary')||(!watch.length&&!Object.keys(notes).length))return;
+   if(!links||$('#readerLibrary'))return;
    const open=button('收藏与自选',()=>{
-    const panel=make('section','','rd');
-    panel.append(button('关闭',()=>results.replaceChildren()));
-    for(const name of watch){
-     const a=make('a',name);a.href='#stock='+encodeURIComponent(name);
-     a.onclick=()=>results.replaceChildren();panel.append('　',a);
+    const panel=make('section','','rd'),head=make('div','','rd-head'),tools=make('div','','rd-row');
+    const list=make('div',''),summary=make('small',''),query=make('input',''),filter=make('select','', 'rd-btn');
+    const close=()=>{results.replaceChildren();open.focus({preventScroll:true})};
+    head.append(make('strong','我的收藏'),button('关闭',close));
+    panel.append(head,make('small','仅存本浏览器，清理数据前请先导出笔记。'));
+    if(watch.length){
+     const row=make('div','自选','rd-row');
+     for(const name of watch){
+      const a=make('a',name);a.href='#stock='+encodeURIComponent(name);
+      a.onclick=()=>results.replaceChildren();row.append(a);
+     }
+     panel.append(row);
     }
-    for(const x of Object.values(notes).reverse())panel.append(entry(x.d,x.p));
-    results.replaceChildren(panel);
+    const months=read('months',{}),month=make('select','','rd-btn'),review=make('div','','rd-row'),report=make('small','');
+    month.setAttribute('aria-label','回顾月份');
+    for(const m of [...new Set([bjDate().slice(0,7),...Object.keys(months)])].sort().reverse())month.add(new Option(m,m));
+    function monthly(){
+     const days=months[month.value]||{};
+     const dates=new Set(Object.values(days).flat());
+     report.textContent=Object.keys(days).length+' 天打开日报 · 浏览 '+dates.size+' 期 · 新增收藏 '+Object.values(notes).filter(x=>x.saved?.startsWith(month.value)).length+' 条';
+    }
+    month.onchange=monthly;monthly();
+    review.append('阅读回顾',month,report);panel.append(review,make('small','从本次更新起记录，同一期重复打开只算一次。'));
+    query.type='search';query.placeholder='搜收藏或笔记';query.setAttribute('aria-label',query.placeholder);
+    filter.setAttribute('aria-label','筛选分类');
+    for(const tag of ['全部分类',...tags])filter.add(new Option(tag,tag));
+    const picks=new Set(),compare=button('对照 0/2',()=>{
+     const pair=[...picks].map(k=>notes[k]).filter(Boolean).sort((a,b)=>(a.d+a.p.t).localeCompare(b.d+b.p.t));
+     if(pair.length!==2)return;
+     const grid=make('div','','rd-pair');
+     for(const x of pair){
+      const card=entry(x.d,x.p);card.querySelector('.rd-list')?.remove();
+      if(x.note)card.append(make('p','我的笔记 · '+x.note));
+      grid.append(card);
+     }
+     list.replaceChildren(grid);tools.hidden=true;tools.style.display='none';
+     actions.replaceChildren(button('返回收藏',()=>{tools.hidden=false;tools.style.display='';actions.replaceChildren(compare,download);render()}));
+     summary.textContent='按原文时间从早到晚排列';
+     results.scrollTop=0;
+    });
+    const actions=make('div','','rd-row');
+    const download=button('导出全部笔记',()=>{
+     const items=Object.values(notes);
+     if(!items.length)return;
+     const lines=items.map(x=>[x.d+' '+x.p.t+' · '+(x.tag||tags[0]),source(x.p),x.note||'（无笔记）'].join('\n'));
+     const url=URL.createObjectURL(new Blob(['\ufeff我的收藏与笔记 · '+bjDate()+'\n\n'+lines.join('\n\n────────\n\n')],{type:'text/plain;charset=utf-8'}));
+     const a=make('a','');a.href=url;a.download='我的笔记-'+bjDate()+'.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    });
+    tools.append(query,filter);actions.append(compare,download);panel.append(tools,actions,summary,list);
+    function reset(){
+     compare.textContent='对照 '+picks.size+'/2';compare.disabled=picks.size!==2;
+     for(const el of list.querySelectorAll('input[type=checkbox]'))el.disabled=picks.size>=2&&!el.checked;
+    }
+    function render(){
+     list.replaceChildren();picks.clear();monthly();
+     const term=query.value.trim().toLowerCase();
+     const items=Object.entries(notes).reverse().filter(([,x])=>(filter.selectedIndex===0||(x.tag||tags[0])===filter.value)&&[x.d,full(x.p),x.note].join(' ').toLowerCase().includes(term));
+     download.disabled=!Object.keys(notes).length;
+     summary.textContent=download.disabled?'在每日微博的文字版或查观点结果中，点「收藏与笔记」即可添加。':items.length?'共 '+items.length+' 条 · 勾选两条可对照原文和笔记':'没有符合条件的收藏';
+     for(const [k,x] of items){
+      const card=entry(x.d,x.p),label=make('label',''),input=make('input','');input.type='checkbox';
+      input.onchange=()=>{if(input.checked)picks.add(k);else picks.delete(k);reset()};
+      label.append(input,' 对照　');card.prepend(label);list.append(card);
+     }
+     reset();
+    }
+    query.oninput=filter.onchange=render;panel.addEventListener('reader-change',render);
+    results.replaceChildren(panel);render();results.scrollTop=0;results.scrollIntoView({block:'nearest'});
    });
    open.id='readerLibrary';links.append(open);
   }
+
   window.refreshDigest=library;library();
  }
  if(location.hash==='#pos')requestAnimationFrame(()=>{if(location.hash==='#pos')$('#tabs').scrollIntoView()});
