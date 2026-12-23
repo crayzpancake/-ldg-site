@@ -267,15 +267,29 @@ svg .evd{fill:var(--red);stroke:var(--card);stroke-width:2}
 </header>
 <nav class="tabs" id="tabs"></nav>
 <main id="main"><div class="empty">加载中…</div></main>
-<div class="foot" id="survey">
-  <strong>小调查 · 不收费</strong>　现有内容继续免费。假如新增个人笔记导出、每月阅读回顾，费用用于维护网站，你每月最多愿意支持多少？
-  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">
-    <button data-price="0">只用免费版</button><button data-price="3">3 元</button><button data-price="5">5 元</button><button data-price="9">9.9 元</button>
+<section class="foot" id="survey" aria-label="鹿友共建">
+  <div id="needs">
+    <strong>鹿友共建</strong>　你最想先用哪个功能？
+    <div class="choices">
+      <button data-need="0">自选周报</button><button data-need="1">更新提醒</button><button data-need="2">跨设备同步</button><button data-need="3">个性化首页</button><button data-need="4">维持现状</button>
+    </div>
+    <span role="status">单选，可改选。投票不收费。</span>
   </div>
-  <span role="status">可改选，每个浏览器只计最后一票。</span>
-  <div>本站使用随机浏览器编号统计访问、功能点击和投票，点击统计不包含搜索词、留言或笔记。</div>
-</div>
-<style>#survey button{color:inherit;background:transparent;font:inherit;border:1px solid currentColor;border-radius:6px;padding:6px 10px;cursor:pointer}#survey button[aria-pressed=true]{background:#b21e18;color:white}</style>
+  <div class="choices"><button id="trial" aria-controls="sample" aria-expanded="false">免费体验自选周报</button><button id="suggest">匿名建议（公开留言）</button></div>
+  <div id="sample" hidden></div>
+  <div>现有内容继续免费，暂未开通广告和收款。域名及托管费用待核对。</div>
+  <div>本站用随机浏览器编号统计访问、点击和投票，不采集搜索词或笔记。</div>
+</section>
+<style>
+#survey{border-top:1px solid var(--line);padding-top:12px;line-height:1.7}
+#survey strong{color:var(--ink);font-size:14px}
+#survey .choices{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
+#survey button,#sample select{color:var(--ink);background:var(--card);font:inherit;font-size:13px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;cursor:pointer;max-width:100%}
+#survey button[aria-pressed=true]{background:var(--red);color:white;border-color:var(--red)}
+#survey #trial,#survey #suggest{padding:3px 8px 3px 0;background:none;color:var(--red);border:0}
+#sample{color:var(--ink);font-size:14px;background:var(--card);padding:12px;border-radius:9px;margin-bottom:8px;overflow-wrap:anywhere}
+#sample p{margin:6px 0}#sample a{color:var(--red)}
+</style>
 <div class="foot">感谢鹿公的无私分享 🙏 本站由读者整理，非 @挖地瓜的超级鹿鼎公 本人运营，观点归鹿公所有，欢迎去 <a href="https://weibo.com/u/3962719063" target="_blank" rel="noopener">他的微博</a> 关注支持；如有不妥，留言即调整或下线。不构成投资建议。</div>
 </div>
 <script>
@@ -460,25 +474,80 @@ document.addEventListener("click",e=>{
 },true);
 document.addEventListener("change",e=>{if(e.isTrusted&&e.target.id==="daysel")record("date");},true);
 document.addEventListener("submit",e=>{if(e.isTrusted&&e.target.matches(".srch"))record("search");},true);
-const poll=document.getElementById("survey"), options=poll.querySelectorAll("button");
+const poll=document.getElementById("survey"), options=poll.querySelectorAll("[data-need]");
 let seen=false;
-const view=()=>{if(!seen&&document.visibilityState==="visible"){seen=true;record("poll").then(ok=>{if(!ok)seen=false;});}};
+const view=()=>{if(!seen&&document.visibilityState==="visible"){seen=true;record("survey").then(ok=>{if(!ok)seen=false;});}};
 if("IntersectionObserver" in window){
   const observer=new IntersectionObserver(entries=>{if(entries.some(x=>x.intersectionRatio>=0.5))view();},{threshold:0.5});
-  observer.observe(poll);
+  observer.observe(document.getElementById("needs"));
 }
-const mark=value=>options.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.price===value)));
-try{mark(localStorage.getItem("ldg_price1"));}catch{}
+const mark=value=>options.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.need===value)));
+try{mark(localStorage.getItem("ldg_need1"));}catch{}
 poll.addEventListener("click",async e=>{
-  const b=e.target.closest("button[data-price]");
+  const b=e.target.closest("button[data-need]");
   if(!b||!e.isTrusted||b.disabled)return;
   view();
   options.forEach(x=>x.disabled=true);
-  const value=b.dataset.price,ok=await record("vote"+value);
+  const value=b.dataset.need,ok=await record("want"+value);
   options.forEach(x=>x.disabled=false);
-  if(ok){mark(value);try{localStorage.setItem("ldg_price1",value);}catch{}}
-  poll.querySelector("[role=status]").textContent=ok?"谢谢，已记录。可以改选，不会扣费。":"提交失败，请稍后重试。";
+  if(ok){mark(value);try{localStorage.setItem("ldg_need1",value);}catch{}}
+  poll.querySelector("[role=status]").textContent=ok?"谢谢，已记录你的选择。可随时改选。":"提交失败，请稍后重试。";
 });
+const trial=document.getElementById("trial"),sample=document.getElementById("sample");
+document.getElementById("suggest").onclick=async()=>{
+ record("suggest");
+ try{await window.openTalk()}catch{poll.querySelector("[role=status]").textContent="留言板加载失败，请稍后重试。"}
+};
+trial.onclick=async()=>{
+ sample.hidden=!sample.hidden;
+ trial.setAttribute("aria-expanded",String(!sample.hidden));
+ trial.textContent=sample.hidden?"免费体验自选周报":"收起周报";
+ if(sample.hidden)return;
+ record("trial");
+ trial.disabled=true;sample.textContent="正在读取最近一周的整理记录…";
+ try{
+  const groups=window.stockGroups,latest=window.__IDX.days[0].date;
+  const start=new Date(Date.parse(latest)-6*86400000).toISOString().slice(0,10);
+  const days=(await window.archiveDays()).filter(d=>d.date>=start&&d.date<=latest);
+  let saved=[];try{saved=JSON.parse(localStorage.getItem("reader.watch")||"[]")}catch{}
+  const watched=groups.filter(g=>Array.isArray(saved)&&saved.includes(g[0]));
+  const select=document.createElement("select"),body=document.createElement("div");
+  select.setAttribute("aria-label","周报股票");
+  if(watched.length)select.add(new Option("我的自选（"+watched.length+"）",""));
+  for(const g of groups)select.add(new Option(g[0],g[0]));
+  if(!watched.length&&groups.some(g=>g[0]==="陕西煤业"))select.value="陕西煤业";
+  const plain=s=>String(s||"").replace(/<[^>]*>/g,"");
+  const render=()=>{
+   body.replaceChildren();
+   const list=select.value?groups.filter(g=>g[0]===select.value):watched;
+   const hits=[];
+   for(const d of days)for(const p of [...d.posts].reverse()){
+    const text=plain([p.x,p.q,p.src?.x,p.note].join(" "));
+    const tags=list.filter(g=>g.some(w=>w&&text.includes(w))).map(g=>g[0]);
+    if(tags.length)hits.push({d:d.date,p,tags});
+   }
+   const summary=document.createElement("p");
+   summary.textContent=start+" 至 "+latest+" · 收录 "+days.length+" 期，匹配 "+hits.length+" 条（含提问、转发及整理说明）。";
+   body.append(summary);
+   let i=0;const more=document.createElement("button");more.textContent="继续查看";
+   function next(){
+    more.remove();
+    for(const {d,p,tags} of hits.slice(i,i+5)){
+     const row=document.createElement("p"),a=document.createElement("a");
+     row.textContent=d.slice(5)+" "+p.t+" · "+tags.join("、")+"　"+plain(p.x).slice(0,120)+(plain(p.x).length>120?"…":"")+" ";
+     if(p.b){a.href=(p.s==="xq"?"https://xueqiu.com/8790885129/":"https://weibo.com/3962719063/")+encodeURIComponent(p.b);a.target="_blank";a.rel="noopener";a.textContent="原文";row.append(a)}
+     body.append(row);
+    }
+    i+=5;if(i<hits.length)body.append(more);
+   }
+   more.onclick=next;next();
+  };
+  sample.replaceChildren(watched.length?"自选周报　":"示例周报 · 可切换股票　",select,body);
+  select.onchange=render;render();
+ }catch{sample.textContent="暂时无法读取周报，请稍后重新打开。"}
+ finally{trial.disabled=false}
+};
+
 ping();setInterval(ping,300000);document.addEventListener("visibilitychange",ping);})();</script>
 </body>
 </html>
