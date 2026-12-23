@@ -23,7 +23,7 @@ export default async (req) => {
     if ("event" in b) {
       const {sid,event} = b;
       if (typeof sid !== "string" || !/^[a-z0-9]{8,24}$/i.test(sid) ||
-          typeof event !== "string" || !/^(open|poll|vote[0359]|library|resume|(tabs|guide|mobile|more)-(charts|watch|changes|pictures|home|pos|ps|day|now|start|track|review|stock|search|more|ops|mind|method|gloss|news|talk|app)|source|copy|font|theme|talk|search|ask|summary|date|text|ig|weeks|month|top)$/.test(event)) return J({ok:false},400);
+          typeof event !== "string" || !/^(open|poll|vote[0359]|survey|want[0-4]|trial|suggest|library|resume|(tabs|guide|mobile|more)-(charts|watch|changes|pictures|home|pos|ps|day|now|start|track|review|stock|search|more|ops|mind|method|gloss|news|talk|app)|source|copy|font|theme|talk|search|ask|summary|date|text|ig|weeks|month|top)$/.test(event)) return J({ok:false},400);
       await store.set(`c/${day(now)}/${sid}/${now}-${Math.random().toString(36).slice(2,9)}/${event}`,"1");
       if(Math.random()<0.01){
         const cut=day(now-29*86400e3);
@@ -98,7 +98,7 @@ export default async (req) => {
       counts[1]++;
     }
   }
-  const ranges=[1,7,30].map(n=>({n,actions:new Map(),seen:new Set(),votes:new Map(),pv:0}));
+  const ranges=[1,7,30].map(n=>({n,actions:new Map(),seen:new Set(),votes:new Map(),shown:new Set(),choices:new Map(),pv:0}));
   for await(const page of store.list({prefix:"c/",paginate:true})){
     for(const {key} of page.blobs){
       const [,d,id,t,event]=key.split("/");
@@ -106,10 +106,14 @@ export default async (req) => {
       if(!row) continue;
       if(!tracking || d<tracking) tracking=d;
       if(event==="open") row.pv++;
-      else if(event!=="poll" && !event.startsWith("vote")) row.clicks++;
+      else if(!/^(poll|survey|vote|want)/.test(event)) row.clicks++;
       for(const r of ranges){
         if(d<days[r.n-1].d) continue;
         if(event==="open") r.pv++;
+        else if(event==="survey") r.shown.add(id);
+        else if(event.startsWith("want")){
+          if(!r.choices.has(id)||r.choices.get(id).t<t) r.choices.set(id,{t,event});
+        }
         else if(event==="poll") r.seen.add(id);
         else if(event.startsWith("vote")){
           if(!r.votes.has(id)||r.votes.get(id).t<t) r.votes.set(id,{t,event});
@@ -121,10 +125,12 @@ export default async (req) => {
     }
   }
   const reports=ranges.map(r=>{
+    const wants=[0,0,0,0,0];
+    for(const v of r.choices.values()) wants[Number(v.event.slice(4))]++;
     const votes={vote0:0,vote3:0,vote5:0,vote9:0};
     for(const v of r.votes.values()) votes[v.event]++;
     const actions=Array.from(r.actions,([name,a])=>({name,count:a.count,users:a.users.size}));
-    return {n:r.n,pv:r.pv,seen:r.seen.size,votes,actions};
+    return {n:r.n,pv:r.pv,shown:r.shown.size,wants,seen:r.seen.size,votes,actions};
   });
   return J({now:bj(now).slice(11,16),online:on.size,online5:on5.size,app:app.size,days,views,
     since,visits,uv:all.size,week:week.size,month:month.size,tracking,reports});
