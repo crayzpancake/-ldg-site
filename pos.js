@@ -32,6 +32,11 @@
 .pos-warn{background:#fff6e5;border:1px solid #f3d9a4;border-radius:10px;padding:8px 10px;font-size:13px;margin:6px 0}
 @media (prefers-color-scheme:dark){.mk-t td.mm{text-align:center;font-weight:700}.mk-t tr.mk-chg td{background:#fffbe6}.mk-t tr.mk-gone td{color:#999!important;text-decoration:line-through}.mk-t tr.mk-gone td.mm{text-decoration:none}
 .pos-warn{background:#3a2f1a;border-color:#5a4520}}`;
+  css.textContent += `
+#pos-mock .mk-t th,#pos-mock .mk-t td{padding-inline:3px}
+#pos-mock .mk-weight{font-weight:700;font-variant-numeric:tabular-nums}
+#pos-mock .mk-t .mk-gone .mk-weight{text-decoration:none}
+`;
   document.head.appendChild(css);
   let P = null;
   let pending;
@@ -61,19 +66,11 @@
       return `<a href="${href}" target="_blank" rel="noopener">${esc(label)}</a>`;
     });
     const split = Object.entries(v.targets).map(([q,n]) => `${esc(v.names[q])} ${n}%`).join(" · ");
-    return `<article class="pos-guess"><b>${esc(v.d)} · 整理者推测</b>
+    return `<article class="pos-guess"><b>${esc(v.d)} · 独立推测（未计入上表）</b>
       <strong style="display:block">${esc(v.title)}</strong>
       <div>${split}</div>
       ${v.why.map(x=>`<p style="margin:5px 0">${esc(x)}</p>`).join("")}
       <div>${esc(v.method)}</div><div>${links.join("　")}</div></article>`;
-  }
-
-  function estimate(p, v) {
-    if (!v) return p.mock;
-    const project = r => ({ ...r, s: v.shares[r.q] ?? r.s, p0: v.prices[r.q] ?? r.p0,
-      m: null, target: v.targets[r.q], costText: "—", plText: "—" });
-    return { ...p.mock, a:p.mock.a.map(project), hk:p.mock.hk.map(project),
-      yh:project(p.mock.yh), xj:v.cash/10000 };
   }
 
   function insertSummary(m,p) {
@@ -133,10 +130,9 @@
     if (Object.keys(Q).length) drawMock(host, p, Q, "live"); else if (!hasCache) drawMock(host, p, {}, "fail");
   }
   function drawMock(host, p, Q, mode) {
-    const v = activeInference(p), k = estimate(p,v);
+    const k = p.mock;
     let t = "";
     const px = r => { const q = Q[r.q]; if (q && q.px > 0) { t = t || q.t; return q.px; } return r.p0; };
-    const live = mode === "live";
     let smv = 0;
     const A = k.a.map(r => { const p1 = px(r), mv = r.s * p1, pl = mv - r.s * r.cost; smv += mv;
       return { ...r, p: p1, mv, pl, pct: r.cost > 0 ? pl / (r.s * r.cost) * 100 : null }; }).sort((a, b) => b.mv - a.mv);
@@ -144,37 +140,36 @@
     const H = k.hk.map(r => { const p1 = px(r), mv = r.s * p1 * k.rate, pl = mv - r.s * r.cost * k.rate; smv += mv;
       return { ...r, mv, pl, pct: r.cost > 0 ? pl / (r.s * r.cost * k.rate) * 100 : null }; });
     const cash = k.xj * 1e4 - ymv, total = smv + cash;
+    const weight = mv => total > 0 ? (mv / total * 100).toFixed(2) + "%" : "—";
     const cls = r => r.pl >= 0 ? "mk-up" : "mk-dn";
-    const mm = r => r.target ? `<td class="mm">推${r.target}%</td>` : r.m ? `<td class="mm" title="${esc(r.w || "")}">${MK[r.m] || ""}</td>` : `<td class="mm" style="color:#bbb">—</td>`;
+    const mm = r => r.m ? `<td class="mm" title="${esc(r.w || "")}">${MK[r.m] || ""}</td>` : `<td class="mm" style="color:#bbb">—</td>`;
     const pc = v => v == null ? "—" : v.toFixed(2);
-    const rowsA = [{ code: k.yh.code, name: k.yh.name, costText:k.yh.costText, plText:k.yh.plText, s: k.yh.s, cost: k.yh.cost, p: yp, mv: ymv, pl: ymv - k.yh.s * k.yh.cost, pct: (yp / k.yh.cost - 1) * 100, q: k.yh.q }, ...A].sort((a, b) => b.mv - a.mv)
-      .map(r => `<tr class="${cls(r)}${r.m || r.target ? " mk-chg" : ""}">${mm(r)}<td>${r.code}</td><td>${r.name}</td><td>${r.s}</td><td>${r.costText||f(r.cost)}</td><td>${f(r.p)}</td><td>${f(r.mv)}</td><td>${r.plText||f(r.pl)}</td><td>${r.plText?'—':pc(r.pct)}</td><td>${r.q.startsWith("sh") ? "上海A股" : "深圳A股"}</td></tr>`).join("")
-      + (k.gone || []).map(g => `<tr class="mk-gone"><td class="mm">${MK[g.m] || ""}</td><td>——</td><td>${g.name}</td><td colspan="7" style="text-align:left">${esc(g.w)}</td></tr>`).join("");
-    const rowsH = H.map(r => `<tr class="${cls(r)}${r.m || r.target ? " mk-chg" : ""}">${mm(r)}<td>${r.name}</td><td>${r.code}</td><td>${r.s}</td><td>${r.costText||f(r.cost)}</td><td>${f(r.mv)}</td><td>${r.plText||f(r.pl)}</td><td>${r.plText?"—":pc(r.pct)}</td></tr>`).join("");
+    const rowsA = [{ code: k.yh.code, name: k.yh.name, s: k.yh.s, cost: k.yh.cost, p: yp, mv: ymv, pl: ymv - k.yh.s * k.yh.cost, pct: (yp / k.yh.cost - 1) * 100, q: k.yh.q }, ...A].sort((a, b) => b.mv - a.mv)
+      .map(r => `<tr class="${cls(r)}${r.m ? " mk-chg" : ""}">${mm(r)}<td>${r.code}</td><td>${r.name}</td><td>${r.s}</td><td>${r.costText||f(r.cost)}</td><td>${f(r.p)}</td><td>${f(r.mv)}</td><td class="mk-weight">${weight(r.mv)}</td><td>${r.plText||f(r.pl)}</td><td>${r.plText?'—':pc(r.pct)}</td><td>${r.q.startsWith("sh") ? "上海A股" : "深圳A股"}</td></tr>`).join("")
+      + (k.gone || []).map(g => `<tr class="mk-gone"><td class="mm">${MK[g.m] || ""}</td><td>——</td><td>${g.name}</td><td colspan="4" style="text-align:left;white-space:normal">${esc(g.w)}</td><td class="mk-weight">0.00%</td><td colspan="3"></td></tr>`).join("");
+    const rowsH = H.map(r => `<tr class="${cls(r)}${r.m ? " mk-chg" : ""}">${mm(r)}<td>${r.name}</td><td>${r.code}</td><td>${r.s}</td><td>${f(r.cost)}</td><td>${f(r.mv)}</td><td class="mk-weight">${weight(r.mv)}</td><td>${f(r.pl)}</td><td>${pc(r.pct)}</td></tr>`).join("");
     const CAT = { "神火股份": "电解铝", "云铝股份": "电解铝", "中孚实业": "电解铝", "长江电力": "水电", "陕西能源": "火电", "华能国际电力股份": "火电", "潞安环能": "煤炭", "陕西煤业": "煤炭", "山煤国际": "煤炭", "中煤能源": "煤炭", "紫金矿业": "其他", "宝丰能源": "其他", "新城发展": "其他", "中国海洋石油": "其他" };
     const OCT = { "电解铝": 35.0, "煤炭": 17.2, "火电": 15.2, "水电": 0, "其他": 12.9, "现金(仙晶)": 19.7 };
     const cs = {}; [...A, ...H].forEach(r => { const c = CAT[r.name] || "其他"; cs[c] = (cs[c] || 0) + r.mv; }); cs["现金(仙晶)"] = k.xj * 1e4;
     const catHTML = Object.keys(OCT).map(c => { const v = (cs[c] || 0) / total * 100, d = v - OCT[c]; return `<div><span>${c}</span><b>${v.toFixed(1)}%</b><i class="${d >= 0 ? "u" : "d"}">${d >= 0 ? "▲" : "▼"}${Math.abs(d).toFixed(1)}</i></div>`; }).join("");
     const chg = [...k.a, ...k.hk].filter(r => r.m).map(r => `${MK[r.m]} ${r.name}：${r.w}`);
-    const summary = v ? `<div class="pos-cat" style="margin-bottom:4px">${Object.entries(v.targets).map(([q,target])=>{
-      const row = A.find(r=>r.q===q);
-      return row ? `<div><span>${esc(row.name)}</span><b>推测 ${target}%</b><span>${f(row.mv/10000,1)} 万元</span></div>` : "";
-    }).join("")}</div>` : "";
-    host.innerHTML = `<div class="mk-wrap">${v ? `<strong>${md(v.d)} 电解铝仓位推测</strong>${summary}<div class="cap">第一重仓占 21% 是本人披露，股名是推测。下列股数为推算，未确认买卖。</div>` : ""}<div class="mk-cap">↓ 按交易软件截图样式还原的<b>${v?"实时持仓预测 · 整理者推测":p.disclosure?"旧股数模型 · 未反映最新调仓":"实时预测持仓"}</b>（${mode === "live" ? "实时行情 " + esc(t) : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : v?"暂用推断日参考价":"行情获取失败，暂用11/30收盘价"}）· ${v?"黄底为推测比例":"黄底=本月有变动"} · 点表格放大</div>
+    host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>${p.disclosure?"实时预测持仓 · 沿用月末估算股数及已记录调整":"实时预测持仓"}</b>（${mode === "live" ? "实时行情 " + esc(t) : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : "行情获取失败，暂用11/30收盘价"}）· 黄底=本月有变动 · 点表格放大</div>
       <div class="mk-scroll"><div class="mk">
        <div class="mk-tab">人民币</div>
        <div class="mk-sum"><div><span>资金余额</span><b>${f(cash, 2)}</b><span>可取金额</span><b>${f(cash, 2)}</b><em>月末基准 ${p.asof}</em></div>
         <div><span>冻结金额</span><b>未知</b><span>参考股票市值(含港股通)</span><b>${f(smv, 2)}</b></div>
         <div><span>可用金额</span><b>${f(cash, 2)}</b><span>参考总资产(含港股通)</span><b>${f(total, 2)}</b><i>模拟数据</i></div>
-        <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；仙晶估算约 ${+k.xj.toFixed(1)} 万（资金余额＋银华日利），非本人公布余额</div></div>
-       <table class="mk-t"><tr><th>${v?"推测":"本月"}</th><th>证券代码</th><th>证券名称</th><th>股票余额</th><th>成本价</th><th>市价</th><th>市值</th><th>浮动盈亏</th><th>盈亏比例(%)</th><th>交易市场</th></tr>${rowsA}</table>
+        <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；仙晶估算约 ${k.xj} 万（资金余额＋银华日利），非本人公布余额</div></div>
+       <table class="mk-t"><tr><th>本月</th><th>证券代码</th><th>证券名称</th><th>股票余额</th><th>成本价</th><th>市价</th><th>市值</th><th>占总仓位</th><th>浮动盈亏</th><th>盈亏比例(%)</th><th>交易市场</th></tr>${rowsA}</table>
        <div class="mk-tab" style="margin-top:10px">港股通持仓</div>
-       <table class="mk-t"><tr><th>${v?"推测":"本月"}</th><th>证券名称</th><th>证券代码</th><th>可用股份</th><th>参考成本价(港币)</th><th>最新市值(人民币)</th><th>参考盈亏(人民币)</th><th>盈亏比例(%)</th></tr>${rowsH}</table>
+       <table class="mk-t"><tr><th>本月</th><th>证券名称</th><th>证券代码</th><th>可用股份</th><th>参考成本价(港币)</th><th>最新市值(人民币)</th><th>占总仓位</th><th>参考盈亏(人民币)</th><th>盈亏比例(%)</th></tr>${rowsH}</table>
        <div class="mk-wm">${Array.from({ length: 60 }, () => "<span>非真实截图</span>").join("")}</div>
       </div></div>
-      ${v ? reasoning(v) : k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与他11/30公布占比的差（现金含估算调整）</div>
-      <div class="cap">${v?"未披露调仓成本，暂不估算盈亏。":`本月变动：${chg.map(esc).join("；")}。股数已按他11/30公布的月度占比校准。`}港股按1港币≈${k.rate}人民币换算。</div></div>`;
-    const fit = () => host.querySelectorAll(".mk-scroll").forEach(w => { if (w.classList.contains("big")) return; const mk = w.firstElementChild; const z = Math.min(1, w.clientWidth / 840); mk.style.transform = `scale(${z})`; w.style.height = (mk.offsetHeight * z) + "px"; });
+      <div class="cap">占总仓位＝该证券人民币市值 ÷ 参考总资产（含现金）。可用资金余额占 ${weight(cash)}，银华日利单列。</div>
+      ${activeInference(p) ? reasoning(activeInference(p)) : ""}
+      ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与他11/30公布占比的差（现金含估算调整）</div>
+      <div class="cap">本月变动：${chg.map(esc).join("；")}。股数已按他11/30公布的月度占比校准；港股按1港币≈${k.rate}人民币换算。</div></div>`;
+    const fit = () => host.querySelectorAll(".mk-scroll").forEach(w => { if (w.classList.contains("big")) return; const mk = w.firstElementChild; const z = Math.min(1, w.clientWidth / Math.max(mk.offsetWidth, mk.scrollWidth)); mk.style.transform = `scale(${z})`; w.style.height = (mk.offsetHeight * z) + "px"; });
     fit(); host._fitObserver?.disconnect();
     host._fitObserver = new ResizeObserver(fit); host._fitObserver.observe(host);
     host.querySelectorAll(".mk-scroll").forEach(w => w.onclick = () => { w.classList.toggle("big"); if (!w.classList.contains("big")) fit(); });
