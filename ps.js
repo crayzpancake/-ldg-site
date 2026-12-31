@@ -83,21 +83,17 @@ function monthCmp(cur,prev){
   return `<div style="font-size:15px;margin-bottom:6px">总资产 <b>${(prev.total||tA).toFixed(1)}</b> → <b>${(cur.total||tB).toFixed(1)}</b> 万 <span style="color:${dT>0?"var(--red)":"var(--ink)"};font-weight:600">${dT>0?"▲ +":"▼ "}${dT.toFixed(1)} 万</span>${cur.pl!=null?` <span style="color:var(--mute);font-size:12.5px">（本月盈亏 ${cur.pl>=0?"+":""}${cur.pl} 万）</span>`:""}</div><div style="font-size:12px;color:var(--mute);margin-bottom:4px">浅条 = ${+prev.ym.slice(5)}月底 · 深条 = ${+cur.ym.slice(5)}月底${cur.est?"（估算）":""}</div>${rows}${mvHTML?`<div style="font-weight:600;margin:10px 0 2px">个股变动（≥15 万）</div>${mvHTML}`:""}<div class="cap">金额为月底市值（万元）；估算月份是按他公开发言推算的，个股金额为分摊估算。</div>`;
 }
 function mockHTML(k,YM){const MKM=YM?+YM.slice(5):10;
-  const cls=v=>v>=0?"mk-up":"mk-dn";
-  const A=k.a.map(r=>`<tr class="${cls(r.pl)}"><td>${r.code}</td><td>${r.name}</td><td>${r.s}</td><td>${r.s}</td><td>${fmt(r.cost)}</td><td>${fmt(r.p)}</td><td>${fmt(r.mv)}</td><td>${fmt(r.pl)}</td><td>${r.pct.toFixed(2)}</td><td>${r.mk}</td></tr>`).join("");
-  const H=k.hk.map(r=>`<tr class="${cls(r.pl)}"><td>${r.name}</td><td>${r.code}</td><td>${r.s}</td><td>${fmt(r.cost)}</td><td>${fmt(r.mv)}</td><td>${fmt(r.pl)}</td><td>${r.pct.toFixed(3)}</td></tr>`).join("");
-  return `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的 ${MKM} 月底持仓（预测）· 点表格放大</div>
+  const table=rows=>`<table class="mk-t"><tr><th>证券代码</th><th>证券名称</th><th>估算股数</th><th>参考价（人民币）</th><th>市值（人民币）</th><th>占总仓位</th></tr>${rows.map(r=>`<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${r.s}</td><td>${fmt(r.p)}</td><td>${fmt(r.mv,2)}</td><td><b>${fmt(100*r.mv/k.total,2)}%</b></td></tr>`).join("")}</table>`;
+  return `<div class="mk-wrap"><div class="mk-cap">${MKM} 月底持仓估算 · 点表格放大</div>
   <div class="mk-scroll"><div class="mk">
    <div class="mk-tab">人民币</div>
-   <div class="mk-sum"><div><span>资金余额</span><b>${fmt(k.cash,2)}</b><span>可取金额</span><b>${fmt(k.cash,2)}</b><em>最近查询时间:${k.asof}</em></div>
-    <div><span>冻结金额</span><b>200.00</b><span>参考股票市值(含港股通)</span><b>${fmt(k.stockmv,2)}</b></div>
-    <div><span>可用金额</span><b>${fmt(k.cash,2)}</b><span>参考总资产(含港股通)</span><b>${fmt(k.total,2)}</b><i>修改成本价</i></div>
-    <div class="mk-warn">提示：本表为根据他${MKM}月在微博、雪球的发言推算的预测持仓，并非真实截图</div></div>
-   <table class="mk-t"><tr><th>证券代码</th><th>证券名称</th><th>股票余额</th><th>可用余额</th><th>成本价</th><th>市价</th><th>市值</th><th>浮动盈亏</th><th>盈亏比例(%)</th><th>交易市场</th></tr>${A}</table>
-   <div class="mk-tab" style="margin-top:10px">股票持仓</div>
-   <table class="mk-t"><tr><th>证券名称</th><th>证券代码</th><th>可用股份</th><th>参考成本价(港币)</th><th>最新市值(人民币)</th><th>参考盈亏(人民币)</th><th>盈亏比例(%)</th></tr>${H}</table>
+   <div class="mk-sum"><div><span>现金及逆回购</span><b>${fmt(k.cash,2)}</b><span>证券市值（含银华日利）</span><b>${fmt(k.stockmv,2)}</b></div>
+   <div><span>明细合计</span><b>${fmt(k.stockmv+k.cash,2)}</b><span>参考总资产</span><b>${fmt(k.total,2)}</b></div>
+   <div class="mk-warn">根据公开比例推算，股数未经本人确认。参考价不代表持仓成本。</div></div>
+   ${table(k.a)}
+   <div class="mk-tab" style="margin-top:10px">港股通持仓</div>${table(k.hk)}
    <div class="mk-wm"></div>
-  </div></div><div class="cap">市价为 ${k.asof.slice(0,10)} 收盘价；港股按 1港币≈${k.rate}人民币换算；成本价沿用此前估算，新买入的为估计值。</div></div>`;
+  </div></div><div class="cap">港股参考价已折算为人民币。占比按参考总资产计算，现金类含银华日利和现金及逆回购。</div></div>`;
 }
 window.renderPS=async function(main,getJSON){
   main.innerHTML=`<div class="empty">加载中…</div>`;

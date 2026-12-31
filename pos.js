@@ -66,7 +66,7 @@
       return `<a href="${href}" target="_blank" rel="noopener">${esc(label)}</a>`;
     });
     const split = Object.entries(v.targets).map(([q,n]) => `${esc(v.names[q])} ${n}%`).join(" · ");
-    return `<article class="pos-guess"><b>${esc(v.d)} · ${current === true ? "推测基准（已计入上表）" : "历史推测"}</b>
+    return `<article class="pos-guess"><b>${esc(v.d)} ${v.revised ? "（" + md(v.revised) + " 修订）" : ""} · ${current === true ? "推测基准（已计入上表）" : "历史推测"}</b>
       <strong style="display:block">${esc(v.title)}</strong>
       <div>${split}</div>
       ${v.why.map(x=>`<p style="margin:5px 0">${esc(x)}</p>`).join("")}
@@ -105,7 +105,7 @@
       <h3 id="pos-history" style="scroll-margin-top:100px;margin:14px 0 4px;font-size:15px">📌 历史变动与依据（含整理说明）</h3>
       ${(p.inferences || []).filter(v=>v!==activeInference(p)).map(reasoning).join("")}
       ${p.inferences?.length ? '<div class="cap">历史估算 · 以下金额不代表当前余额。</div>' : ""}
-      ${p.disclosure && p.mock && p.cash ? window.cashTrail(p) : ""}
+      ${p.disclosure && p.mock && p.cash ? (p.baseline ? `<div class="cap">${esc(p.mock.guess?.why || "")} 回笼额按月末价模拟，不再叠加至12/29现金。</div>` : window.cashTrail(p)) : ""}
       ${p.cash ? `<div class="pos-cash"><div>💰 游戏仓仙晶（现金）<br><b>${p.cash.v}万</b> <a href="${wl(p.cash.b)}" target="_blank" rel="noopener">原文</a><br><small style="color:var(--mute)">${md(p.cash.d)} 按披露比例折算 · ${esc(p.cash.prevNote || "")}</small></div></div>` : ""}
       ${p.note && p.cash?.d!=="2026-11-30" ? `<div class="cap" style="margin:4px 0 8px">${esc(p.note)}</div>` : ""}
       <div class="pos-leg">图例：🟢▲加仓　🔴▼减仓　🔄波段（减了又买回）　🆕新建仓　❌清仓</div>
@@ -134,11 +134,11 @@
     const project = r => ({ ...r, s: model.shares[r.q] ?? r.s, p0: model.prices[r.q] ?? r.p0 });
     const k = model ? { ...p.mock, a:p.mock.a.map(project), hk:p.mock.hk.map(project),
       yh:project(p.mock.yh), xj:model.cash / 1e4, guess:null } : p.mock;
-    const hist = p.costHistory;
+    const hist = p.baseline?.date === p.asof ? p.baseline : null;
     const day = hist ? md(hist.date) : "历史";
     const prior = r => {
       const row = hist?.rows[r.q];
-      return row ? `<td>${row[0]}</td><td>${f(row[1])}</td>` : "<td>—</td><td>—</td>";
+      return row ? `<td>${row[0]}</td><td>${(100 * row[0] * row[1] / hist.total).toFixed(2)}%</td>` : "<td>—</td><td>—</td>";
     };
     let t = "", missing = 0, smv = 0;
     const value = (r, rate) => {
@@ -163,22 +163,21 @@
     const cs = {}; [...A, ...H].forEach(r => { const c = CAT[r.name] || "其他"; cs[c] = (cs[c] || 0) + r.mv; }); cs["现金(仙晶)"] = cash + ymv;
     const catHTML = Object.keys(OCT).map(c => { const v = (cs[c] || 0) / total * 100, d = +(v - OCT[c]).toFixed(2); return `<div><span>${c}</span><b>${v.toFixed(2)}%</b><i class="${d >= 0 ? "u" : "d"}">${d === 0 ? "持平" : (d > 0 ? "▲" : "▼") + Math.abs(d).toFixed(2)}</i></div>`; }).join("");
     const chg = [...k.a, ...k.hk].filter(r => r.m).map(r => `${MK[r.m]} ${r.name}：${r.w}`);
-    host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>${model ? "实时预测持仓 · 按 " + md(model.d) + " 推测股数计算" : p.disclosure?"实时预测持仓 · 沿用月末估算股数及已记录调整":"实时预测持仓"}</b>（${mode === "live" ? "行情 " + esc(t || "时间未知") : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : model ? "暂用推测日参考价" : "行情获取失败，暂用月末参考价"}）· 黄底=本月有变动 · 点表格放大</div>
-      ${model ? `<div class="cap">按披露日推测，电解铝合计约 <b>${Object.values(model.targets).reduce((a,b)=>a+b,0)}%</b>（${Object.entries(model.targets).map(([q,n])=>esc(model.names[q])+n+"%").join("、")}）。本人未点名第一重仓。<br>按表内行情重算，电解铝合计 <b>${weight(cs["电解铝"])}</b>。</div>` : ""}
-      <div class="cap"><b>当前成本未核实，暂不计算浮盈亏。</b>${hist ? `右侧股数和成本摘自 ${esc(hist.date)} 游戏仓原图（<a href="${esc(hist.a)}" target="_blank" rel="noopener">A股</a>、<a href="${esc(hist.hk)}" target="_blank" rel="noopener">港股</a>），横线表示无数据。` : ""}${missing && mode !== "fail" ? " * 暂用基准价。" : ""}</div>
+    host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>${model ? "实时预测持仓 · 按 " + md(model.d) + " 推测股数计算" : p.disclosure?"实时预测持仓 · 沿用月末估算股数及已记录调整":"实时预测持仓"}</b>（${mode === "live" ? "行情 " + esc(t || "时间未知") : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : model ? "暂用推测日参考价" : "行情获取失败，暂用月末参考价"}）· 黄底=有公开变动记录 · 点表格放大</div>
+      ${model ? `<div class="cap">按${md(model.d)}推测，电解铝合计约 <b>${Object.values(model.targets).reduce((a,b)=>a+b,0)}%</b>（${Object.entries(model.targets).map(([q,n])=>esc(model.names[q])+n+"%").join("、")}）。前三大个股名称均未确认。<br>按表内行情重算，电解铝合计 <b>${weight(cs["电解铝"])}</b>。</div>` : ""}
+      <div class="cap"><b>当前成本未核实，暂不计算浮盈亏。</b>${hist ? `右侧为 <a href="#ps">${esc(hist.date)} 估算股数及占比</a>，横线表示无数据。` : ""}${missing && mode !== "fail" ? " * 暂用基准价。" : ""}</div>
       <div class="mk-scroll"><div class="mk">
        <div class="mk-tab">人民币</div>
        <div class="mk-sum"><div><span>资金余额</span><b>${f(cash, 2)}</b><span>可取金额</span><b>未知</b><em>${model ? "推测基准 " + esc(model.d) : "月末基准 " + p.asof}</em></div>
         <div><span>冻结金额</span><b>未知</b><span>参考股票市值(含港股通)</span><b>${f(smv, 2)}</b></div>
         <div><span>可用金额</span><b>未知</b><span>参考总资产(含港股通)</span><b>${f(total, 2)}</b><i>模拟数据</i></div>
         <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；仙晶估算约 ${f((cash + ymv)/1e4,2)} 万（资金余额＋银华日利），非本人公布余额</div></div>
-       <table class="mk-t"><tr><th>本月</th><th>证券代码</th><th>证券名称</th><th>估算股数</th><th>当前成本</th><th>市价</th><th>市值</th><th>占总仓位</th><th>${day}股数</th><th>${day}成本</th><th>交易市场</th></tr>${rowsA}</table>
+       <table class="mk-t"><tr><th>本月</th><th>证券代码</th><th>证券名称</th><th>估算股数</th><th>当前成本</th><th>市价</th><th>市值</th><th>占总仓位</th><th>${day}股数</th><th>${day}占比</th><th>交易市场</th></tr>${rowsA}</table>
        <div class="mk-tab" style="margin-top:10px">港股通持仓</div>
-       <table class="mk-t"><tr><th>本月</th><th>证券名称</th><th>证券代码</th><th>估算股数</th><th>市价(港币)</th><th>最新市值(人民币)</th><th>占总仓位</th><th>${day}股数</th><th>${day}成本(港币)</th></tr>${rowsH}</table>
+       <table class="mk-t"><tr><th>本月</th><th>证券名称</th><th>证券代码</th><th>估算股数</th><th>市价(港币)</th><th>最新市值(人民币)</th><th>占总仓位</th><th>${day}股数</th><th>${day}占比</th></tr>${rowsH}</table>
        <div class="mk-wm">${Array.from({ length: 60 }, () => "<span>非真实截图</span>").join("")}</div>
       </div></div>
       <div class="cap">占总仓位＝该证券人民币市值 ÷ 参考总资产（含现金）。模拟资金余额占 ${weight(cash)}，银华日利单列。<a href="${wl("RvTHjvPdI")}" target="_blank" rel="noopener">12/14 本人解释</a>的年内收益以年初为起点，不能倒推持仓成本。</div>
-      ${model && p.disclosure?.b === "RyaDWgnCi" && model.d === p.disclosure.d ? '<div class="cap">核对说明：其余股票按旧比例分配，未能复现本人所说的第三重仓“煤电一体、10%以上”。具体标的未确认。</div>' : ""}
       ${model ? reasoning(model,true) : ""}
       ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与11/30占比相差的百分点（现金含银华日利）</div>
       <div class="cap">本月变动：${chg.map(esc).join("；")}。${model ? "股数为模拟值，不代表实际成交；" : "股数已按他11/30公布的月度占比校准；"}港股按固定估算汇率1港币≈${k.rate}人民币换算。</div></div>`;
