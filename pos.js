@@ -60,13 +60,13 @@
     return v && v.asof === p.asof && v.d >= latest(p) ? v : null;
   }
 
-  function reasoning(v) {
+  function reasoning(v, current = false) {
     const links = v.links.map(([label,id]) => {
       const href = id === "#ps" ? id : wl(encodeURIComponent(id));
       return `<a href="${href}" target="_blank" rel="noopener">${esc(label)}</a>`;
     });
     const split = Object.entries(v.targets).map(([q,n]) => `${esc(v.names[q])} ${n}%`).join(" · ");
-    return `<article class="pos-guess"><b>${esc(v.d)} · 独立推测（未计入上表）</b>
+    return `<article class="pos-guess"><b>${esc(v.d)} · ${current === true ? "推测基准（已计入上表）" : "历史推测"}</b>
       <strong style="display:block">${esc(v.title)}</strong>
       <div>${split}</div>
       ${v.why.map(x=>`<p style="margin:5px 0">${esc(x)}</p>`).join("")}
@@ -130,7 +130,10 @@
     if (Object.keys(Q).length) drawMock(host, p, Q, "live"); else if (!hasCache) drawMock(host, p, {}, "fail");
   }
   function drawMock(host, p, Q, mode) {
-    const k = p.mock;
+    const model = activeInference(p);
+    const project = r => ({ ...r, s: model.shares[r.q] ?? r.s, p0: model.prices[r.q] ?? r.p0 });
+    const k = model ? { ...p.mock, a:p.mock.a.map(project), hk:p.mock.hk.map(project),
+      yh:project(p.mock.yh), xj:model.cash / 1e4, guess:null } : p.mock;
     let t = "";
     const px = r => { const q = Q[r.q]; if (q && q.px > 0) { t = t || q.t; return q.px; } return r.p0; };
     let smv = 0;
@@ -139,7 +142,7 @@
     const yp = px(k.yh), ymv = k.yh.s * yp; smv += ymv;
     const H = k.hk.map(r => { const p1 = px(r), mv = r.s * p1 * k.rate, pl = mv - r.s * r.cost * k.rate; smv += mv;
       return { ...r, mv, pl, pct: r.cost > 0 ? pl / (r.s * r.cost * k.rate) * 100 : null }; });
-    const cash = k.xj * 1e4 - ymv, total = smv + cash;
+    const cash = model ? model.cash - k.yh.s * k.yh.p0 : k.xj * 1e4 - ymv, total = smv + cash;
     const weight = mv => total > 0 ? (mv / total * 100).toFixed(2) + "%" : "—";
     const cls = r => r.pl >= 0 ? "mk-up" : "mk-dn";
     const mm = r => r.m ? `<td class="mm" title="${esc(r.w || "")}">${MK[r.m] || ""}</td>` : `<td class="mm" style="color:#bbb">—</td>`;
@@ -150,25 +153,26 @@
     const rowsH = H.map(r => `<tr class="${cls(r)}${r.m ? " mk-chg" : ""}">${mm(r)}<td>${r.name}</td><td>${r.code}</td><td>${r.s}</td><td>${f(r.cost)}</td><td>${f(r.mv)}</td><td class="mk-weight">${weight(r.mv)}</td><td>${f(r.pl)}</td><td>${pc(r.pct)}</td></tr>`).join("");
     const CAT = { "神火股份": "电解铝", "云铝股份": "电解铝", "中孚实业": "电解铝", "长江电力": "水电", "陕西能源": "火电", "华能国际电力股份": "火电", "潞安环能": "煤炭", "陕西煤业": "煤炭", "山煤国际": "煤炭", "中煤能源": "煤炭", "紫金矿业": "其他", "宝丰能源": "其他", "新城发展": "其他", "中国海洋石油": "其他" };
     const OCT = { "电解铝": 35.0, "煤炭": 17.2, "火电": 15.2, "水电": 0, "其他": 12.9, "现金(仙晶)": 19.7 };
-    const cs = {}; [...A, ...H].forEach(r => { const c = CAT[r.name] || "其他"; cs[c] = (cs[c] || 0) + r.mv; }); cs["现金(仙晶)"] = k.xj * 1e4;
-    const catHTML = Object.keys(OCT).map(c => { const v = (cs[c] || 0) / total * 100, d = v - OCT[c]; return `<div><span>${c}</span><b>${v.toFixed(1)}%</b><i class="${d >= 0 ? "u" : "d"}">${d >= 0 ? "▲" : "▼"}${Math.abs(d).toFixed(1)}</i></div>`; }).join("");
+    const cs = {}; [...A, ...H].forEach(r => { const c = CAT[r.name] || "其他"; cs[c] = (cs[c] || 0) + r.mv; }); cs["现金(仙晶)"] = cash + ymv;
+    const catHTML = Object.keys(OCT).map(c => { const v = (cs[c] || 0) / total * 100, d = +(v - OCT[c]).toFixed(2); return `<div><span>${c}</span><b>${v.toFixed(2)}%</b><i class="${d >= 0 ? "u" : "d"}">${d === 0 ? "持平" : (d > 0 ? "▲" : "▼") + Math.abs(d).toFixed(2)}</i></div>`; }).join("");
     const chg = [...k.a, ...k.hk].filter(r => r.m).map(r => `${MK[r.m]} ${r.name}：${r.w}`);
-    host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>${p.disclosure?"实时预测持仓 · 沿用月末估算股数及已记录调整":"实时预测持仓"}</b>（${mode === "live" ? "实时行情 " + esc(t) : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : "行情获取失败，暂用11/30收盘价"}）· 黄底=本月有变动 · 点表格放大</div>
+    host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>${model ? "实时预测持仓 · 按 " + md(model.d) + " 推测股数计算" : p.disclosure?"实时预测持仓 · 沿用月末估算股数及已记录调整":"实时预测持仓"}</b>（${mode === "live" ? "实时行情 " + esc(t) : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : model ? "暂用推测日参考价" : "行情获取失败，暂用11/30收盘价"}）· 黄底=本月有变动 · 点表格放大</div>
+      ${model ? `<div class="cap">按披露日推测，电解铝合计约 <b>${Object.values(model.targets).reduce((a,b)=>a+b,0)}%</b>（${Object.entries(model.targets).map(([q,n])=>esc(model.names[q])+n+"%").join("、")}）。本人未点名第一重仓。<br>按表内行情重算，电解铝合计 <b>${weight(cs["电解铝"])}</b>。成本沿用旧估值，盈亏仅作模拟。</div>` : ""}
       <div class="mk-scroll"><div class="mk">
        <div class="mk-tab">人民币</div>
-       <div class="mk-sum"><div><span>资金余额</span><b>${f(cash, 2)}</b><span>可取金额</span><b>${f(cash, 2)}</b><em>月末基准 ${p.asof}</em></div>
+       <div class="mk-sum"><div><span>资金余额</span><b>${f(cash, 2)}</b><span>可取金额</span><b>${f(cash, 2)}</b><em>${model ? "推测基准 " + esc(model.d) : "月末基准 " + p.asof}</em></div>
         <div><span>冻结金额</span><b>未知</b><span>参考股票市值(含港股通)</span><b>${f(smv, 2)}</b></div>
         <div><span>可用金额</span><b>${f(cash, 2)}</b><span>参考总资产(含港股通)</span><b>${f(total, 2)}</b><i>模拟数据</i></div>
-        <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；仙晶估算约 ${k.xj} 万（资金余额＋银华日利），非本人公布余额</div></div>
+        <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；仙晶估算约 ${f((cash + ymv)/1e4,2)} 万（资金余额＋银华日利），非本人公布余额</div></div>
        <table class="mk-t"><tr><th>本月</th><th>证券代码</th><th>证券名称</th><th>股票余额</th><th>成本价</th><th>市价</th><th>市值</th><th>占总仓位</th><th>浮动盈亏</th><th>盈亏比例(%)</th><th>交易市场</th></tr>${rowsA}</table>
        <div class="mk-tab" style="margin-top:10px">港股通持仓</div>
        <table class="mk-t"><tr><th>本月</th><th>证券名称</th><th>证券代码</th><th>可用股份</th><th>参考成本价(港币)</th><th>最新市值(人民币)</th><th>占总仓位</th><th>参考盈亏(人民币)</th><th>盈亏比例(%)</th></tr>${rowsH}</table>
        <div class="mk-wm">${Array.from({ length: 60 }, () => "<span>非真实截图</span>").join("")}</div>
       </div></div>
       <div class="cap">占总仓位＝该证券人民币市值 ÷ 参考总资产（含现金）。可用资金余额占 ${weight(cash)}，银华日利单列。</div>
-      ${activeInference(p) ? reasoning(activeInference(p)) : ""}
-      ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与他11/30公布占比的差（现金含估算调整）</div>
-      <div class="cap">本月变动：${chg.map(esc).join("；")}。股数已按他11/30公布的月度占比校准；港股按1港币≈${k.rate}人民币换算。</div></div>`;
+      ${model ? reasoning(model,true) : ""}
+      ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与11/30占比相差的百分点（现金含银华日利）</div>
+      <div class="cap">本月变动：${chg.map(esc).join("；")}。${model ? "股数为模拟值，不代表实际成交；" : "股数已按他11/30公布的月度占比校准；"}港股按1港币≈${k.rate}人民币换算。</div></div>`;
     const fit = () => host.querySelectorAll(".mk-scroll").forEach(w => { if (w.classList.contains("big")) return; const mk = w.firstElementChild; const z = Math.min(1, w.clientWidth / Math.max(mk.offsetWidth, mk.scrollWidth)); mk.style.transform = `scale(${z})`; w.style.height = (mk.offsetHeight * z) + "px"; });
     fit(); host._fitObserver?.disconnect();
     host._fitObserver = new ResizeObserver(fit); host._fitObserver.observe(host);
