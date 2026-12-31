@@ -311,10 +311,10 @@ function skeletonHTML(){return `<div class="skl" aria-hidden="true"><div class="
 
 function tabs(){
   const el=document.getElementById("tabs");
-  el.innerHTML=`<button data-v="pos">🎯 实时仓位预测</button><button data-v="ps">🗂 持仓PS图</button><button data-v="day">📰 每日微博</button><button data-v="now">🧭 他现在怎么看</button><button data-v="start">📚 新手必读</button><button data-v="track">📌 价位追踪</button><button data-v="review">📅 周/月回顾</button><button data-v="stock">🔎 按股票看</button>`;
+  el.innerHTML=`<button data-v="pos">🎯 实时仓位预测</button><button data-v="ps">🗂 持仓PS图</button><button data-v="returns">📊 收益日历</button><button data-v="day">📰 每日微博</button><button data-v="now">🧭 他现在怎么看</button><button data-v="start">📚 新手必读</button><button data-v="track">📌 价位追踪</button><button data-v="review">📅 周/月回顾</button><button data-v="stock">🔎 按股票看</button>`;
   el.onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(!v)return; if(v==="day")go(cur&&/^\d/.test(cur)?cur:IDX.days[0].date); else go(v);};
 }
-function mark(v){const k=v==="home"?"home":(/^\d/.test(v)?"day":(["weeks","month"].includes(v)?"review":v));document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.v===k;b.classList.toggle("on",on);if(on){const row=b.parentElement;if(row)row.scrollTo({left:b.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:"smooth"});}});const bn=v==="home"||/^\d/.test(v)?"home":(["pos","track"].includes(v)?v:(["weeks","mind","ps","method","ops","stock","month","now","start","review"].includes(v)?"more":""));document.querySelectorAll("#bottomNav button").forEach(b=>b.classList.toggle("on",b.dataset.bn===bn));}
+function mark(v){const k=v==="home"?"home":(/^\d/.test(v)?"day":(["weeks","month"].includes(v)?"review":v));document.querySelectorAll("#tabs button").forEach(b=>{const on=b.dataset.v===k;b.classList.toggle("on",on);if(on){const row=b.parentElement;if(row)row.scrollTo({left:b.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:"smooth"});}});const bn=v==="home"||/^\d/.test(v)?"home":(["pos","track"].includes(v)?v:(["weeks","mind","ps","returns","method","ops","stock","month","now","start","review"].includes(v)?"more":""));document.querySelectorAll("#bottomNav button").forEach(b=>b.classList.toggle("on",b.dataset.bn===bn));}
 function daybar(v){
   const i=IDX.days.findIndex(d=>d.date===v);
   const opts=IDX.days.map(d=>`<option value="${d.date}"${d.date===v?" selected":""}>${d.date.slice(5).replace("-","月")}日 ${d.weekday||""} · ${d.count}条${d.live?"（今天·实时更新中）":""}</option>`).join("");
@@ -380,7 +380,7 @@ async function go(v){
   const m=document.getElementById("main"); m.classList.remove("key-only");
   if(v==="home"){ try{ if(location.hash!=="#home") history.replaceState(null,"","#home"); }catch(e){} const d=IDX.days[0]; if(!d){m.innerHTML=`<div class="empty">暂无数据</div>`;return;} return go(d.date); }
   if(v==="pos"){try{ if(location.hash!=="#pos") history.replaceState(null,"","#pos"); }catch(e){} if(window.renderPos)window.renderPos(m);return;}
-  const h=v==="home"?"home":(["track","weeks","charts","mind","ps","method","ops","month","now","start","review"].includes(v)?v:"d"+v.replace(/-/g,""));
+  const h=v==="home"?"home":(["track","weeks","charts","mind","ps","returns","method","ops","month","now","start","review"].includes(v)?v:"d"+v.replace(/-/g,""));
   if(v!=="stock"){try{ if(location.hash!=="#"+h) history.replaceState(null,"","#"+h); }catch(e){}}
   if(v==="now"){window.renderNow&&window.renderNow(m);return;}
   if(v==="start"){window.renderStart&&window.renderStart(m);return;}
@@ -392,6 +392,7 @@ async function go(v){
   if(v==="weeks"){await loadTrack();m.innerHTML=weeksHTML();return;}
   if(v==="charts"){m.innerHTML=skeletonHTML();await Promise.all([loadScript("charts.js?v=20261113-5"),loadScript("board.js?v=20261117-1"),loadTrack()]);if(cur!=="charts")return;Promise.resolve(window.renderCharts(m,IDX,getJSON,cache)).then(()=>{if(cur==="charts"&&window.renderQuick)window.renderQuick(m,IDX);if(cur==="charts"&&window.renderBoard)window.renderBoard(m,IDX,cache);if(cur==="charts"&&window.renderCopper)window.renderCopper(m,IDX,cache);});return;}
   if(v==="mind"){await loadTrack();m.innerHTML=window.renderMindmap(IDX);return;}
+  if(v==="returns"){await loadScript("returns.js?v=261231a");if(cur==="returns")window.renderReturns(m,getJSON);return;}
   if(v==="ps"){await loadScript("ps.js?v=261231c");if(cur==="ps")window.renderPS(m,getJSON);return;}
   if(v==="method"){window.renderMethod();return;}
   m.innerHTML=daybar(v)+skeletonHTML(); wireDaybar(v);
@@ -420,7 +421,7 @@ async function go(v){
     const h=location.hash.slice(1);
     let start="home";
     if((h==="news"&&!window.renderNews)||(h==="gloss"&&!window.renderGloss)||(h==="app"&&!window.renderApp)||(/^s=/.test(h)&&!window.doSearch))window.__pendingHash=h;
-    if(["home","pos","track","weeks","charts","mind","ps","method","ops","month","stock","now","start","review"].includes(h))start=h;
+    if(["home","pos","track","weeks","charts","mind","ps","returns","method","ops","month","stock","now","start","review"].includes(h))start=h;
     if(/^stock=/.test(h)){window.__stockStart=decodeURIComponent(h.slice(6));start="stock";}
     if(h==="news"&&window.renderNews){window.renderNews();return;}
     if(h==="gloss"&&window.renderGloss){window.renderGloss();return;}
@@ -448,7 +449,7 @@ async function go(v){
 setTimeout(()=>{try{window.__talkP=window.__talkP||loadScript("talk.js?v=261214");}catch(e){}},2400);</script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(()=>{}));</script>
 <nav class="bottom-nav" id="bottomNav" aria-label="主导航"><button data-bn="home" type="button">🏠<span>今日</span></button><button data-bn="pos" type="button">🎯<span>仓位</span></button><button data-bn="track" type="button">📌<span>价位</span></button><button data-bn="search" type="button">🔍<span>搜索</span></button><button data-bn="more" type="button">☰<span>更多</span></button></nav>
-<div class="more-sheet" id="moreSheet"><div class="more-card"><div class="more-h"><span>全部栏目</span><button id="moreClose" type="button" aria-label="关闭">✕</button></div><div class="more-grid"><button data-mv="now" type="button">🧭 他现在怎么看</button><button data-mv="start" type="button">📚 新手必读</button><button data-mv="day" type="button">📰 每日微博</button><button data-mv="review" type="button">📅 周/月回顾</button><button data-mv="stock" type="button">🔎 按股票看</button><button data-mv="ops" type="button">📝 操作日志</button><button data-mv="ps" type="button">🗂 持仓PS图</button><button data-mv="mind" type="button">🧠 观点导图</button><button data-mv="method" type="button">📚 方法论原文</button><button data-mv="gloss" type="button">📖 术语表</button><button data-mv="news" type="button">🆕 更新说明</button><button data-mv="talk" type="button">💬 留言板</button><button data-mv="app" type="button">📲 放到桌面</button></div></div></div>
+<div class="more-sheet" id="moreSheet"><div class="more-card"><div class="more-h"><span>全部栏目</span><button id="moreClose" type="button" aria-label="关闭">✕</button></div><div class="more-grid"><button data-mv="now" type="button">🧭 他现在怎么看</button><button data-mv="start" type="button">📚 新手必读</button><button data-mv="day" type="button">📰 每日微博</button><button data-mv="review" type="button">📅 周/月回顾</button><button data-mv="stock" type="button">🔎 按股票看</button><button data-mv="ops" type="button">📝 操作日志</button><button data-mv="ps" type="button">🗂 持仓PS图</button><button data-mv="returns" type="button">📊 收益日历</button><button data-mv="mind" type="button">🧠 观点导图</button><button data-mv="method" type="button">📚 方法论原文</button><button data-mv="gloss" type="button">📖 术语表</button><button data-mv="news" type="button">🆕 更新说明</button><button data-mv="talk" type="button">💬 留言板</button><button data-mv="app" type="button">📲 放到桌面</button></div></div></div>
 <button id="toTop" type="button" aria-label="回到顶部">↑</button>
 <script>(function(){const b=document.getElementById("toTop");addEventListener("scroll",()=>{b.style.display=scrollY>600?"block":"none";},{passive:true});b.onclick=()=>scrollTo({top:0,behavior:"smooth"});})();</script>
 <script>(function(){const btn=document.getElementById("themeBtn");if(!btn)return;const names={auto:"跟随系统",light:"浅色",dark:"深色"};const cur=()=>{try{return localStorage.getItem("ldg_theme")||"auto";}catch(e){return "auto";}};const apply=v=>{if(v==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;btn.textContent="🌗 主题："+names[v];};apply(cur());btn.onclick=()=>{const order=["auto","light","dark"];const v=order[(order.indexOf(cur())+1)%3];try{localStorage.setItem("ldg_theme",v);}catch(e){}apply(v);};})();</script>
