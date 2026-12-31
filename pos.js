@@ -44,6 +44,11 @@
   const latest=p=>[p.asof,p.disclosure?.d,...p.items.flatMap(i=>i.ev.map(e=>e.d))].filter(Boolean).sort().at(-1);
   function disclosure(v) {
     if (!v) return "";
+    if (v.yearEnd) return `<div class="rd-cash">
+      <b>${md(v.d)} 游戏仓年终总结 · 本人披露</b>
+      <div>年末总资产 <strong>${(v.total/10000).toFixed(2)} 万元</strong> · 现金及货基 <strong>413 万元（${v.cashPct}%）</strong></div>
+      <div>全年盈利约 ${v.profit} 万元（+${v.rate}%），待券商结算。</div>
+      <div style="margin-top:6px">${esc(v.note)}</div></div>`;
     const source = (b,label) => `<a href="${wl(encodeURIComponent(b))}" target="_blank" rel="noopener">${label}</a>`;
     return `<div class="rd-cash">
       <b>${md(v.d)} 本人披露 · 前三大单股</b>　${source(v.b,"原文及评论")}
@@ -98,15 +103,16 @@
         ${it.ev.slice().reverse().map(e => { const k = TAG[e.a] || TAG.note; return `<div class="pos-ev"><span class="d">${md(e.d)}</span><span style="color:${k[2]}">${k[0]}</span> “${esc(e.x)}” <a href="${wl(e.b)}" target="_blank" rel="noopener">原文</a></div>`; }).join("")}</td></tr>`;
     }).join("");
     m.innerHTML = `<section class="box"><h2>🎯 实时仓位预测 <small>月末基准 ${md(p.asof)} · 最新线索 ${md(latest(p))}</small></h2>
-      <div class="pos-warn">⚠️ 9月以后他不再晒真实持仓截图，这里是<b>根据他公开说过的话推测</b>的，不是真实持仓；他没明说的买卖不会出现在这里。仅供了解，<b>不构成投资建议</b>，请勿据此照抄。${p.self ? `<br>他本人对网友推算持仓的评价：“${esc(p.self.x.replace(/^（[^）]*）/, ""))}”（${md(p.self.d)} <a href="${wl(p.self.b)}" target="_blank" rel="noopener">原文</a>）——所以这里只当参考。` : ""}</div>
+      <div class="pos-warn">⚠️ 9月以后他不再晒真实持仓截图，这里是<b>根据他公开说过的话推测</b>的，不是真实持仓；表内股数和个股分配均为估算，不代表实际交易。仅供了解，<b>不构成投资建议</b>，请勿据此照抄。${p.self ? `<br>他本人对网友推算持仓的评价：“${esc(p.self.x.replace(/^（[^）]*）/, ""))}”（${md(p.self.d)} <a href="${wl(p.self.b)}" target="_blank" rel="noopener">原文</a>）——所以这里只当参考。` : ""}</div>
       ${disclosure(p.disclosure)}
       ${p.cash && p.mock && !p.disclosure ? window.cashTrail(p) : ""}
       ${p.mock ? `<div id="pos-mock"><div class="empty">正在拉实时行情…</div></div>` : ""}
       <h3 id="pos-history" style="scroll-margin-top:100px;margin:14px 0 4px;font-size:15px">📌 历史变动与依据（含整理说明）</h3>
+      ${disclosure(p.previousDisclosure)}
       ${(p.inferences || []).filter(v=>v!==activeInference(p)).map(reasoning).join("")}
       ${p.inferences?.length ? '<div class="cap">历史估算 · 以下金额不代表当前余额。</div>' : ""}
-      ${p.disclosure && p.mock && p.cash ? (p.baseline ? `<div class="cap">${esc(p.mock.guess?.why || "")} 回笼额按月末价模拟，不再叠加至12/29现金。</div>` : window.cashTrail(p)) : ""}
-      ${p.cash ? `<div class="pos-cash"><div>💰 游戏仓仙晶（现金）<br><b>${p.cash.v}万</b> <a href="${wl(p.cash.b)}" target="_blank" rel="noopener">原文</a><br><small style="color:var(--mute)">${md(p.cash.d)} 按披露比例折算 · ${esc(p.cash.prevNote || "")}</small></div></div>` : ""}
+      ${!p.disclosure?.yearEnd && p.disclosure && p.mock && p.cash ? (p.baseline ? `<div class="cap">${esc(p.mock.guess?.why || "")} 回笼额按月末价模拟，不再叠加至12/29现金。</div>` : window.cashTrail(p)) : ""}
+      ${p.cash?.b ? `<div class="pos-cash"><div>💰 游戏仓仙晶（现金）<br><b>${p.cash.v}万</b> <a href="${wl(p.cash.b)}" target="_blank" rel="noopener">原文</a><br><small style="color:var(--mute)">${md(p.cash.d)} 按披露比例折算 · ${esc(p.cash.prevNote || "")}</small></div></div>` : ""}
       ${p.note && p.cash?.d!=="2026-11-30" ? `<div class="cap" style="margin:4px 0 8px">${esc(p.note)}</div>` : ""}
       <div class="pos-leg">图例：🟢▲加仓　🔴▼减仓　🔄波段（减了又买回）　🆕新建仓　❌清仓</div>
       <table class="pos-t">${rows}</table>
@@ -134,27 +140,29 @@
     const project = r => ({ ...r, s: model.shares[r.q] ?? r.s, p0: model.prices[r.q] ?? r.p0 });
     const k = model ? { ...p.mock, a:p.mock.a.map(project), hk:p.mock.hk.map(project),
       yh:project(p.mock.yh), xj:model.cash / 1e4, guess:null } : p.mock;
-    const hist = p.baseline?.date === p.asof ? p.baseline : null;
+    const combined = !!p.disclosure?.yearEnd;
+    const hist = p.baseline;
     const day = hist ? md(hist.date) : "历史";
     const prior = r => {
       const row = hist?.rows[r.q];
       return row ? `<td>${row[0]}</td><td>${(100 * row[0] * row[1] / hist.total).toFixed(2)}%</td>` : "<td>—</td><td>—</td>";
     };
-    let t = "", missing = 0, smv = 0;
+    let t = "", hkTime = "", missing = 0, smv = 0;
     const value = (r, rate) => {
       const q = Q[r.q], quoted = Number.isFinite(q?.px) && q.px > 0;
-      if (quoted) t ||= q.t; else missing++;
+      if (quoted) { if(r.q.startsWith("hk")) hkTime ||= q.t; else t ||= q.t; } else if(r.s) missing++;
       const price = quoted ? q.px : r.p0, mv = r.s * price * rate;
       smv += mv;
       return { ...r, p:price, mv, mark: !quoted && mode !== "fail" ? "*" : "" };
     };
     const A = k.a.map(r=>value(r,1)), yh = value(k.yh,1), ymv = yh.mv;
-    const H = k.hk.map(r=>value(r,k.rate));
+    const H = k.hk.filter(r=>r.s>0).map(r=>value(r,k.rate));
+    if(hkTime && hkTime!==t)t = (t ? "A股 " + t + " · " : "") + "港股 " + hkTime;
     const cash = model ? model.cash - k.yh.s * k.yh.p0 : k.xj * 1e4 - ymv, total = smv + cash;
     const weight = mv => total > 0 ? (mv / total * 100).toFixed(2) + "%" : "—";
 
     const mm = r => r.m ? `<td class="mm" title="${esc(r.w || "")}">${MK[r.m] || ""}</td>` : `<td class="mm" style="color:#bbb">—</td>`;
-    const rowsA = [yh, ...A].sort((a, b) => b.mv - a.mv)
+    const rowsA = [yh, ...A].filter(r=>r.s>0).sort((a, b) => b.mv - a.mv)
       .map(r => `<tr class="${r.m ? " mk-chg" : ""}">${mm(r)}<td>${r.code}</td><td>${r.name}</td><td>${r.s}</td><td>—</td><td>${f(r.p)}${r.mark}</td><td>${f(r.mv)}</td><td class="mk-weight">${weight(r.mv)}</td>${prior(r)}<td>${r.q.startsWith("sh") ? "上海A股" : "深圳A股"}</td></tr>`).join("")
       + (k.gone || []).map(g => `<tr class="mk-gone"><td class="mm">${MK[g.m] || ""}</td><td>——</td><td>${g.name}</td><td colspan="4" style="text-align:left;white-space:normal">${esc(g.w)}</td><td class="mk-weight">0.00%</td><td colspan="3"></td></tr>`).join("");
     const rowsH = H.map(r => `<tr class="${r.m ? " mk-chg" : ""}">${mm(r)}<td>${r.name}</td><td>${r.code}</td><td>${r.s}</td><td>${f(r.p)}${r.mark}</td><td>${f(r.mv)}</td><td class="mk-weight">${weight(r.mv)}</td>${prior(r)}</tr>`).join("");
@@ -164,23 +172,24 @@
     const catHTML = Object.keys(OCT).map(c => { const v = (cs[c] || 0) / total * 100, d = +(v - OCT[c]).toFixed(2); return `<div><span>${c}</span><b>${v.toFixed(2)}%</b><i class="${d >= 0 ? "u" : "d"}">${d === 0 ? "持平" : (d > 0 ? "▲" : "▼") + Math.abs(d).toFixed(2)}</i></div>`; }).join("");
     const chg = [...k.a, ...k.hk].filter(r => r.m).map(r => `${MK[r.m]} ${r.name}：${r.w}`);
     host.innerHTML = `<div class="mk-wrap"><div class="mk-cap">↓ 按交易软件截图样式还原的<b>${model ? "实时预测持仓 · 按 " + md(model.d) + " 推测股数计算" : p.disclosure?"实时预测持仓 · 沿用月末估算股数及已记录调整":"实时预测持仓"}</b>（${mode === "live" ? "行情 " + esc(t || "时间未知") : mode === "cache" ? "先按上次价格显示（" + esc(t) + "）· 正在刷新" : model ? "暂用推测日参考价" : "行情获取失败，暂用月末参考价"}）· 黄底=有公开变动记录 · 点表格放大</div>
-      ${model ? `<div class="cap">按${md(model.d)}推测，电解铝合计约 <b>${Object.values(model.targets).reduce((a,b)=>a+b,0)}%</b>（${Object.entries(model.targets).map(([q,n])=>esc(model.names[q])+n+"%").join("、")}）。前三大个股名称均未确认。<br>按表内行情重算，电解铝合计 <b>${weight(cs["电解铝"])}</b>。</div>` : ""}
+      ${model ? `<div class="cap">按${md(model.d)}推测，电解铝合计约 <b>${Object.values(model.targets).reduce((a,b)=>a+b,0)}%</b>（${Object.entries(model.targets).map(([q,n])=>esc(model.names[q])+n+"%").join("、")}）。${combined ? "火电仅一只，暂按陕西能源13.5%模拟。华能国际H未计入，清仓未确认。" : "前三大个股名称均未确认。"}<br>按表内行情重算，电解铝合计 <b>${weight(cs["电解铝"])}</b>。</div>` : ""}
+      ${combined && !model ? '<div class="cap">年末估算仅计陕西能源，华能国际H清仓未确认。</div>' : ""}
       <div class="cap"><b>当前成本未核实，暂不计算浮盈亏。</b>${hist ? `右侧为 <a href="#ps">${esc(hist.date)} 估算股数及占比</a>，横线表示无数据。` : ""}${missing && mode !== "fail" ? " * 暂用基准价。" : ""}</div>
       <div class="mk-scroll"><div class="mk">
        <div class="mk-tab">人民币</div>
-       <div class="mk-sum"><div><span>资金余额</span><b>${f(cash, 2)}</b><span>可取金额</span><b>未知</b><em>${model ? "推测基准 " + esc(model.d) : "月末基准 " + p.asof}</em></div>
+       <div class="mk-sum"><div><span>${combined?"现金及货基":"资金余额"}</span><b>${f(cash, 2)}</b><span>可取金额</span><b>未知</b><em>${model ? "推测基准 " + esc(model.d) : "月末基准 " + p.asof}</em></div>
         <div><span>冻结金额</span><b>未知</b><span>参考股票市值(含港股通)</span><b>${f(smv, 2)}</b></div>
         <div><span>可用金额</span><b>未知</b><span>参考总资产(含港股通)</span><b>${f(total, 2)}</b><i>模拟数据</i></div>
-        <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；仙晶估算约 ${f((cash + ymv)/1e4,2)} 万（资金余额＋银华日利），非本人公布余额</div></div>
+        <div class="mk-warn">提示：本表为根据他公开发言推算的预测持仓，并非真实截图；${combined ? "现金类合并计算，未另计银华日利" : "仙晶估算约 " + f((cash + ymv)/1e4,2) + " 万（资金余额＋银华日利）"}</div></div>
        <table class="mk-t"><tr><th>本月</th><th>证券代码</th><th>证券名称</th><th>估算股数</th><th>当前成本</th><th>市价</th><th>市值</th><th>占总仓位</th><th>${day}股数</th><th>${day}占比</th><th>交易市场</th></tr>${rowsA}</table>
        <div class="mk-tab" style="margin-top:10px">港股通持仓</div>
        <table class="mk-t"><tr><th>本月</th><th>证券名称</th><th>证券代码</th><th>估算股数</th><th>市价(港币)</th><th>最新市值(人民币)</th><th>占总仓位</th><th>${day}股数</th><th>${day}占比</th></tr>${rowsH}</table>
        <div class="mk-wm">${Array.from({ length: 60 }, () => "<span>非真实截图</span>").join("")}</div>
       </div></div>
-      <div class="cap">占总仓位＝该证券人民币市值 ÷ 参考总资产（含现金）。模拟资金余额占 ${weight(cash)}，银华日利单列。<a href="${wl("RvTHjvPdI")}" target="_blank" rel="noopener">12/14 本人解释</a>的年内收益以年初为起点，不能倒推持仓成本。</div>
+      <div class="cap">占总仓位＝该证券人民币市值 ÷ 参考总资产（含现金）。${combined?"现金及货基占":"模拟资金余额占"} ${weight(cash)}。<a href="${wl("RvTHjvPdI")}" target="_blank" rel="noopener">12/14 本人解释</a>的年内收益以年初为起点，不能倒推持仓成本。</div>
       ${model ? reasoning(model,true) : ""}
       ${k.guess ? `<div class="pos-guess">🔍 <b>${esc(k.guess.t)}</b><div>${esc(k.guess.why)}</div></div>` : ""}<div class="pos-cat">${catHTML}</div><div class="cap" style="margin:-2px 0 6px">↑ 按上表推算的各类仓位占比，箭头＝与11/30占比相差的百分点（现金含银华日利）</div>
-      <div class="cap">本月变动：${chg.map(esc).join("；")}。${model ? "股数为模拟值，不代表实际成交；" : "股数已按他11/30公布的月度占比校准；"}港股按固定估算汇率1港币≈${k.rate}人民币换算。</div></div>`;
+      <div class="cap">已披露变动：${chg.map(esc).join("；")}。${model ? "股数为模拟值，不代表实际成交；" : "股数按月末基准估算；"}港股按固定估算汇率1港币≈${k.rate}人民币换算。</div></div>`;
     const fit = () => host.querySelectorAll(".mk-scroll").forEach(w => { if (w.classList.contains("big")) return; const mk = w.firstElementChild; const z = Math.min(1, w.clientWidth / Math.max(mk.offsetWidth, mk.scrollWidth)); mk.style.transform = `scale(${z})`; w.style.height = (mk.offsetHeight * z) + "px"; });
     fit(); host._fitObserver?.disconnect();
     host._fitObserver = new ResizeObserver(fit); host._fitObserver.observe(host);
