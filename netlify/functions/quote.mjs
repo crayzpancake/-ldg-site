@@ -19,7 +19,7 @@ async function tencent(codes) {
   for (const m of t.matchAll(/v_(\w+)="([^"]*)"/g)) {
     const f = m[2].split("~");
     if (f.length < 33) continue;
-    const ts = f[30] || "";
+    const ts = (f[30] || "").replace(/[^0-9]/g, "");
     out[m[1]] = { name: f[1], px: +f[3], prev: +f[4], chg: +f[32],
       t: ts.length >= 12 ? `${ts.slice(4, 6)}/${ts.slice(6, 8)} ${ts.slice(8, 10)}:${ts.slice(10, 12)}` : ts };
   }
